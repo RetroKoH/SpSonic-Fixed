@@ -1336,30 +1336,6 @@ Qplc_Loop:
 		include	"_inc/Kosinski Decompression.asm"
 		include "_inc/Comper Decompression.asm"		; New format ready for use -- Vladikcomper
 
-		include	"_inc/PaletteCycle.asm"
-
-; Title Screen Cycling Palette Removed. Use GHZ's instead. -- RetroKoH Title Screen Adjustment
-Pal_GHZCyc:		binclude	"palette/Cycle - GHZ.bin"
-Pal_LZCyc1:		binclude	"palette/Cycle - LZ Waterfall.bin"
-Pal_LZCyc2:		binclude	"palette/Cycle - LZ Conveyor Belt.bin"
-Pal_LZCyc3:		binclude	"palette/Cycle - LZ Conveyor Belt Underwater.bin"
-Pal_SBZ3Cyc:	binclude	"palette/Cycle - SBZ3 Waterfall.bin"
-Pal_MZCyc:		binclude	"palette/Cycle - MZ (Unused).bin"
-Pal_SLZCyc:		binclude	"palette/Cycle - SLZ.bin"
-Pal_SYZCyc1:	binclude	"palette/Cycle - SYZ1.bin"
-Pal_SYZCyc2:	binclude	"palette/Cycle - SYZ2.bin"
-
-Pal_SBZCyc1:	binclude	"palette/Cycle - SBZ 1.bin"
-Pal_SBZCyc2:	binclude	"palette/Cycle - SBZ 2.bin"
-Pal_SBZCyc3:	binclude	"palette/Cycle - SBZ 3.bin"
-Pal_SBZCyc4:	binclude	"palette/Cycle - SBZ 4.bin"
-Pal_SBZCyc5:	binclude	"palette/Cycle - SBZ 5.bin"
-Pal_SBZCyc6:	binclude	"palette/Cycle - SBZ 6.bin"
-Pal_SBZCyc7:	binclude	"palette/Cycle - SBZ 7.bin"
-Pal_SBZCyc8:	binclude	"palette/Cycle - SBZ 8.bin"
-Pal_SBZCyc9:	binclude	"palette/Cycle - SBZ 9.bin"
-Pal_SBZCyc10:	binclude	"palette/Cycle - SBZ 10.bin"
-
 	; These will contain various sets of fading effects.
 	; Full fade to/from black by MarkeyJester
 	; Full fade to/from white by RetroKoH
@@ -1712,93 +1688,9 @@ MusicList:
 ; ===========================================================================
 	endif
 
-
-		include	"_inc/Oscillatory Routines.asm"
-
-; ---------------------------------------------------------------------------
-; Subroutine to	change synchronised animation variables (rings, giant rings)
-; ---------------------------------------------------------------------------
-
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
-
-
-SynchroAnimate:
-
-; Used for GHZ spiked log
-Sync1:
-		subq.b	#1,(v_ani0_time).w	; has timer reached 0?
-		bpl.s	Sync2				; if not, branch
-		move.b	#$B,(v_ani0_time).w	; reset timer
-		subq.b	#1,(v_ani0_frame).w	; next frame
-		andi.b	#7,(v_ani0_frame).w	; max frame is 7
-
-; Used for 8-frame rings and giant rings -- RetroKoH 8-Frame Rings Change
-Sync2:
-		subq.b	#1,(v_ani1_time).w	; decrement timer
-		bpl.s	Sync3				; if timer !=0, branch
-		move.b	#3,(v_ani1_time).w	; reset timer
-		addq.b	#1,(v_ani1_frame).w	; next frame
-		andi.b	#7,(v_ani1_frame).w	; max frame is 7
-
-; Used for SYZ Lights (Timing is already identical, no need for identical timers to run twice)
-Sync3:
-		subq.b	#1,(v_ani2_time).w
-		bpl.s	Sync4
-		move.b	#7,(v_ani2_time).w
-		addq.b	#1,(v_ani2_frame).w
-		cmpi.b	#6,(v_ani2_frame).w
-		blo.s	Sync4
-		clr.b	(v_ani2_frame).w
-
-; Used for bouncing rings and rings in the special stage -- RetroKoH 8-Frame Rings Change
-Sync4:
-		tst.b	(v_ani3_time).w
-		beq.s	LoadRingFrame
-		moveq	#0,d0
-		move.b	(v_ani3_time).w,d0
-		add.w	(v_ani3_buf).w,d0
-		move.w	d0,(v_ani3_buf).w
-		rol.w	#8,d0
-		andi.w	#7,d0
-		move.b	d0,(v_ani3_frame).w
-		subq.b	#1,(v_ani3_time).w
-
-; End of function SynchroAnimate
-; fallthrough
 ; ---------------------------------------------------------------------------
 ; Queue ring frame graphics loading
 ; ---------------------------------------------------------------------------
-LoadRingFrame:
-	if ~~ActiveDeathSequence				; RetroKoH Active Death Sequence Mod
-		cmpi.b	#6,(v_player+obRoutine).w	; has Sonic just died?
-		bhs.s	RingFrame_End				; if yes, branch
-	endif
-
-		moveq	#0,d1				; Get ring frame offset for regular rings
-		move.b	(v_ani1_frame).w,d1
-		cmp.b	(v_DPLCframe1_buf).w,d1
-		beq.s	.chklostrings
-		move.b	d1,(v_DPLCframe1_buf).w
-		lsl.w	#7,d1				; Each ring frame takes $80 bytes, so multiply by $80
-		add.l	#Art_Ring,d1		; Queue a DMA transfer for this ring frame
-		move.w	#(ArtTile_Ring*tile_size),d2
-		move.w  #$80/2,d3
-		jsr		(QueueDMATransfer).w
-
-	.chklostrings:
-		moveq   #0,d1				; Get ring frame offset for lost rings
-		move.b  (v_ani3_frame).w,d1
-		cmp.b	(v_DPLCframe2_buf).w,d1
-		beq.s	RingFrame_End
-		move.b	d1,(v_DPLCframe2_buf).w
-		lsl.w   #7,d1				; Each ring frame takes $80 bytes, so multiply by $80
-		add.l   #Art_Ring,d1		; Queue a DMA transfer for this ring frame
-		move.w  #(ArtTile_LostRing*tile_size),d2
-		move.w  #$80/2,d3
-		jmp		(QueueDMATransfer).w
-
-RingFrame_End:
-		rts
 
 LoadSSRingFrame:
 		moveq	#0,d1				; Get ring frame offset for rings
@@ -1811,6 +1703,9 @@ LoadSSRingFrame:
 		move.w	#(ArtTile_SS_Ring*tile_size),d2
 		move.w  #$80/2,d3
 		jmp		(QueueDMATransfer).w
+
+RingFrame_End:
+		rts
 ; ===========================================================================
 
 		include "_screens/Special Stage.asm"
@@ -2627,8 +2522,6 @@ dplcTiles := 0					; 128k Boundary Check for DPLCs End
 
 		include "_incObj/-- SS Debug Cursor.asm"
 
-		include	"_inc/AnimateLevelGfx.asm"
-
 		include "_incObj/sub AddPoints.asm"
 
 		include	"_inc/HUD Update.asm"
@@ -3112,80 +3005,10 @@ Nem_FlapDoor_SBZ3:	binclude	"artnem/SBZ3 Flapping Door.nem"
 	endif
 
 ; ---------------------------------------------------------------------------
-; Block mappings
-; ---------------------------------------------------------------------------
-
-		include		"map16/Block Data.asm"
-
-; ---------------------------------------------------------------------------
-; Chunk data
-; ---------------------------------------------------------------------------
-
-		include		"map128/Chunk Data.asm"
-
-; ---------------------------------------------------------------------------
 ; Compressed level graphics
 ; ---------------------------------------------------------------------------
 Nem_Title:		binclude	"artnem/8x8 - Title.nem"	; Title Screen GHZ patterns -- Clownacy S2 Level Art Loading
 		even
-
-	if DynamicArt
-; -----------------------------------------------------------------------
-
-ArtKos_GHZ:
-ArtKos_GHZ2:
-ArtKos_GHZ3:	binclude	"artkos/8x8 - GHZ.kos"		; GHZ patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_LZ:
-ArtKos_LZ2:
-ArtKos_LZ3:		binclude	"artkos/8x8 - LZ.kos"		; LZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_MZ:
-ArtKos_MZ2:
-ArtKos_MZ3:		binclude	"artkos/8x8 - MZ.kos"		; MZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_SLZ:
-ArtKos_SLZ2:
-ArtKos_SLZ3:	binclude	"artkos/8x8 - SLZ.kos"		; SLZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_SYZ:
-ArtKos_SYZ2:
-ArtKos_SYZ3:	binclude	"artkos/8x8 - SYZ.kos"		; SYZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_SBZ:
-ArtKos_SBZ2:	
-ArtKos_FZ:		binclude	"artkos/8x8 - SBZ.kos"		; SBZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-
-; This mod forces the new SBZ3 art since every level has different art anyways
-ArtKos_SBZ3:	binclude	"artkos/8x8 - SBZ3.kos"		; SBZ3 primary patterns -- Clownacy S2 Level Art Loading
-		even
-
-; -----------------------------------------------------------------------
-	else
-; -----------------------------------------------------------------------
-
-ArtKos_GHZ:		binclude	"artkos/8x8 - GHZ.kos"		; GHZ patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_LZ:		binclude	"artkos/8x8 - LZ.kos"		; LZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_MZ:		binclude	"artkos/8x8 - MZ.kos"		; MZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_SLZ:		binclude	"artkos/8x8 - SLZ.kos"		; SLZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_SYZ:		binclude	"artkos/8x8 - SYZ.kos"		; SYZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-ArtKos_SBZ:		binclude	"artkos/8x8 - SBZ.kos"		; SBZ primary patterns -- Clownacy S2 Level Art Loading
-		even
-
-; Without the mod, the new SBZ3 art is optional
-	if NewSBZ3LevelArt
-ArtKos_SBZ3:	binclude	"artkos/8x8 - SBZ3.kos"		; SBZ3 primary patterns -- Clownacy S2 Level Art Loading
-		even
-	endif
-
-; -----------------------------------------------------------------------
-	endif
 
 ; ---------------------------------------------------------------------------
 ; Compressed graphics - bosses and ending sequence
@@ -3215,8 +3038,6 @@ Nem_EndSonic:		binclude	"artnem/Ending - Sonic.nem"
 		even
 Nem_TryAgain:		binclude	"artnem/Ending - Try Again.nem"
 		even
-Kos_EndFlowers:		binclude	"artkos/Flowers at Ending.kos" ; ending sequence animated flowers
-		even
 Nem_EndFlower:		binclude	"artnem/Ending - Flowers.nem"
 		even
 Nem_CreditText:		binclude	"artnem/Ending - Credits.nem"
@@ -3227,114 +3048,6 @@ Nem_EndStH:			binclude	"artnem/Ending - StH Logo.nem"
 		rept $40
 		dc.b $FF
 		endm
-
-; ---------------------------------------------------------------------------
-; Collision data
-; ---------------------------------------------------------------------------
-AngleMap:	binclude	"collide/Angle Map.bin"
-		even
-CollArray1:	binclude	"collide/Collision Array (Normal).bin"
-		even
-CollArray2:	binclude	"collide/Collision Array (Rotated).bin"
-		even
-
-	if DynamicCollision
-
-Col_GHZ1_1:
-Col_GHZ2_1:
-Col_GHZ3_1:
-Col_End_1:
-		binclude	"collide/GHZ1.kos"	; GHZ index 1
-		even
-Col_GHZ1_2:
-Col_GHZ2_2:
-Col_GHZ3_2:
-Col_End_2:
-		binclude	"collide/GHZ2.kos"	; GHZ index 2
-		even
-Col_LZ1_1:
-Col_LZ2_1:
-Col_LZ3_1:
-Col_SBZ3_1:
-		binclude	"collide/LZ1.kos"	; LZ index 1
-		even
-Col_LZ1_2:
-Col_LZ2_2:
-Col_LZ3_2:
-Col_SBZ3_2:
-		binclude	"collide/LZ2.kos"	; LZ index 2
-		even
-Col_MZ1_1:
-Col_MZ2_1:
-Col_MZ3_1:
-		binclude	"collide/MZ1.kos"	; MZ index 1
-		even
-Col_MZ1_2:
-Col_MZ2_2:
-Col_MZ3_2:
-		binclude	"collide/MZ2.kos"	; MZ index 2
-		even
-Col_SLZ1_1:
-Col_SLZ2_1:
-Col_SLZ3_1:
-		binclude	"collide/SLZ1.kos"	; SLZ index 1
-		even
-Col_SLZ1_2:
-Col_SLZ2_2:
-Col_SLZ3_2:
-		binclude	"collide/SLZ2.kos"	; SLZ index 2
-		even
-Col_SYZ1_1:
-Col_SYZ2_1:
-Col_SYZ3_1:
-		binclude	"collide/SYZ1.kos"	; SYZ index 1
-		even
-Col_SYZ1_2:
-Col_SYZ2_2:
-Col_SYZ3_2:
-		binclude	"collide/SYZ2.kos"	; SYZ index 2
-		even
-Col_SBZ1_1:
-Col_SBZ2_1:
-Col_FZ_1:
-		binclude	"collide/SBZ1.kos"	; SBZ index 1
-		even
-Col_SBZ1_2:
-Col_SBZ2_2:
-Col_FZ_2:
-		binclude	"collide/SBZ2.kos"	; SBZ index 2
-		even
-
-	else
-
-Col_GHZ_1:
-Col_End_1:	binclude	"collide/GHZ1.kos"	; GHZ index 1
-		even
-Col_GHZ_2:
-Col_End_2:	binclude	"collide/GHZ2.kos"	; GHZ index 2
-		even
-Col_LZ_1:	binclude	"collide/LZ1.kos"	; LZ index 1
-		even
-Col_LZ_2:	binclude	"collide/LZ2.kos"	; LZ index 2
-		even
-Col_MZ_1:	binclude	"collide/MZ1.kos"	; MZ index 1
-		even
-Col_MZ_2:	binclude	"collide/MZ2.kos"	; MZ index 2
-		even
-Col_SLZ_1:	binclude	"collide/SLZ1.kos"	; SLZ index 1
-		even
-Col_SLZ_2:	binclude	"collide/SLZ2.kos"	; SLZ index 2
-		even
-Col_SYZ_1:	binclude	"collide/SYZ1.kos"	; SYZ index 1
-		even
-Col_SYZ_2:	binclude	"collide/SYZ2.kos"	; SYZ index 2
-		even
-Col_SBZ_1:	binclude	"collide/SBZ1.kos"	; SBZ index 1
-		even
-Col_SBZ_2:	binclude	"collide/SBZ2.kos"	; SBZ index 2
-		even
-
-	endif
 
 ; ---------------------------------------------------------------------------
 ; Special Stage layouts
