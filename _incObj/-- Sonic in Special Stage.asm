@@ -17,20 +17,6 @@ obRestartTimer:			equ $3A				; 2 bytes | level restart timer (Also obSpinDashCou
 obJumping:				equ $3C				; 1 byte  | jumping flag
 obLRLock:				equ $3D				; 1 byte  | flag preventing left and right input
 obPlatformAddr:			equ $3E				; 2 bytes | address of object Sonic's on top of
-
-	if (S3KDoubleJump|DropDashEnabled)
-obDoubleJumpFlag:		equ	$2E				; 1 byte  | Double jump status (0 - not triggered; 1 - triggered; 2 - post-instashield/drop dash revving; 3 - Drop Dash Cancelled)
-obDoubleJumpProp:		equ $2F				; 1 byte  | Counter for Sonic's Drop Dash (if enabled). Can also be utilized for remaining frames of flight / 2 for Tails, gliding-related for Knuckles.
-	endif
-
-	if WallJumpEnabled
-obWallJump:				equ $28				; 2 bytes | used for wall jumps
-	endif
-
-	if (SpinDashEnabled|PeeloutEnabled)
-obSpinDashFlag:			equ obAutoRollFlag	; 1 byte  | spin dash/peelout flag
-obSpinDashCounter:		equ obRestartTimer	; 2 bytes | Counter used for the Spin Dash and/or Peelout
-	endif
 ; ---------------------------------------------------------------------------
 
 ; OST constants

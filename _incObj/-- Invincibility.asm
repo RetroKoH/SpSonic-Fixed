@@ -66,18 +66,8 @@ Stars_Trail:	; Routine 2
 	; Mercury Shield/Invincibility Positioning Fix
 		move.b	obStatus(a0),d0
 		moveq	#10,d1
-
-	if CDBalancing
-		cmpi.b	#aniID_Balance2,d5
-		beq.s	.shift
-		cmpi.b	#aniID_Balance3,d5
-		bne.s	.noshift
-		bchg	#staFacing,d0
-		moveq	#4,d1
-	else	
 		cmpi.b	#aniID_Balance,d5
 		bne.s	.noshift
-	endif
 		
 	.shift:
 		sub.w	d1,d4

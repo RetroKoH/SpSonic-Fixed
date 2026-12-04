@@ -14,29 +14,6 @@ SkidDustEnabled: = 0						; if set to 1, Skid dust will occur when coming to a s
 ; Credit: SCHG, DeltaW, Mercury
 ; Function: Enables the Sonic 2 Spin Dash
 SpinDashEnabled: = 0	; if set to 1, the standard Spindash is enabled. If set to 2, the CD variant is used.
-	SpinDashCancel: = SpinDashEnabled*0		; if set to 1, Spin Dash can be cancelled by not pressing ABC (usable with Standard Spindash).
-	SpinDashNoRevDown: = SpinDashEnabled*0	; if set to 1, Spin Dash will not rev down so long as ABC is held down (usable with Standard Spindash).
-
-; Name: Peelout
-; Credit: DeltaW, Mercury
-; Function: Enables the Sonic CD Peelout. Also enables the dashing animation while running.
-PeeloutEnabled: = 0
-; I do NOT recommend enabling this unless you disable the Ground Speed Cap.
-
-; Name: Air Roll
-; Credit: RetroKoH (Inspired by a guide by Inferno Gear)
-; Function: Enables the Air Roll from Sonic Triple Trouble
-AirRollEnabled: = 0						; if set to 1, Sonic can curl into a ball in mid-air by pressing Jump while not rolling
-	AutoAirRoll: = AirRollEnabled*0				; if set to 1, air roll will occur automatically when moving downward
-
-; Name: Drop Dash (Incomplete: Need to reset animation if Drop Dash is cancelled)
-; Credit: DeltaW, giovanni.gen, Hitaxas, RetroKoH
-; Function: Enables the Drop Dash from Sonic Mania & Origins
-DropDashEnabled: = 0
-	DropDustEnabled: = DropDashEnabled*SkidDustEnabled*1	; if set to 1, dust will emanate when drop-dashing
-	ReusableDropDash: = DropDashEnabled*0					; if set to 1, you can try drop dashing again after cancelling (original behavior doesn't allow this)
-	AirRollIntoDropDash: = AirRollEnabled*DropDashEnabled*1	; if set to 1, you can transition from Air Roll into Drop Dash by holding the jump button.
-; NOTE: Auto-Air Roll currently does not allow for a Drop Dash transition unless ReusableDropDash is enabled
 
 ; Name: Elemental Shields (Incomplete: Minor bugfixes)
 ; Credit: RetroKoH, DeltaW
@@ -45,12 +22,6 @@ InstashieldEnabled: = 0					; if set to 1, instashield is now enabled (Now split
 ShieldsMode: = 0						; 0 - Blue Shield only, 1 - Blue + Elementals, 2 - Elementals only.
 S3KDoubleJump: = (InstashieldEnabled|ShieldsMode)>0
 	RingMagnetRange: = $40				; The range of the lightning shield's ring magnetism
-
-; Name: Wall Jump (Incomplete -- Not fully compatible with all double jump mechanics)
-; Credit: Mercury, RetroKoH
-; Function: Enables the Wall Jump used by Mighty in Chaotix
-WallJumpEnabled: = 0					; if set to 1, the wall jump is enabled
-	WallDustEnabled: = WallJumpEnabled*SkidDustEnabled*1	; if set to 1, dust will emanate when latched to a wall
 
 ; Name: 7th Emerald and Super Sonic (Incomplete: Minor Bugfixes)
 ; Credit: RetroKoH (Palette Credit: Clownacy)
@@ -67,80 +38,10 @@ SuperMod: = 0
 
 ; ----- GAMEPLAY TWEAKS ----------------------------------------------------------
 
-; Name: Disable Speed Caps
-; Credit: Mercury (Ground/Air), RetroKoH (Applied to Devon's Rolling Speed Cap Fix)
-; Function: Toggles the speed caps (The original game has speed caps active by default)
-GroundSpeedCapEnabled: = 0				; if set to 1, the ground speed cap is active
-AirSpeedCapEnabled: = 0					; if set to 1, the air speed cap is active
-RollSpeedCapEnabled: = 0				; if set to 1, the rolling speed cap is active (fixed by Devon)
-
-; Name: Original Roll Jump Toggle
-; Credit: Mercury
-; Function: When turned on, Sonic retains his original roll jump lock (See _incObj/Sonic Jump.asm)
-RollJumpLockActive: = 1					; if set to 1, the original roll jump lock is maintained
-
-; Name: Spike Fix Mod
-; Credit: FraGag
-; Function: Prevents spikes from harming Sonic while he's flashing.
-SpikeBugFix: = 0						; if set to 1, the spike "bug" is fixed
-
-; Name: Rebound Mod
-; Credit: Mercury
-; Function: Makes rebounding from enemies/monitors after rolling off a cliff onto them function the same as if they were jumped on - the rebound is cut short if the jump button is released. 
-ReboundMod: = 0
-
-; Name: Sonic 2 Boss Rebounding
-; Credit: RetroKoH
-; Function: Makes Sonic rebound from bosses as he does in later games.
-S2BossRebound: = 0
-
-; Name: CD Balancing Mod
-; Credit: Mercury
-; Function: Uses the Sonic CD balancing sprites (forward and back) instead of Sonic 1's.
-CDBalancing: = 0
-
-; Name: CD Spring Twirl Mod
-; Credit: RetroKoH
-; Function: Uses the Sonic CD spring sprites (twirling) instead of Sonic 1's.
-CDSpringTwirl: = 0
-
-; Name: CD Camera Panning
-; Credit: Naoto
-; Function: Applies a panning effect to the screen when moving quickly, a la Sonic CD
-CDCamera: = 0							; if set to 1, screen will pan forward, a la Sonic CD
-
-; Name: Centralized Camera
-; Credit: TomatoWave_0
-; Function: Centralizes the standard camera
-CenteredCamera: = 0*(CDCamera==0)		; if set to 1, screen will be tighter, locking Sonic in the center
-
-; Name: Camera Scroll Delay
-; Credit: Mercury
-; Function: Adds a delay before scrolling the camera up and down
-ScrollDelay: = 0						; if set to 1, looking up and down will have a delay before the camera scrolls
-	ScrollDelayTime: = 120				; number of frames to wait before the camera scrolls when looking up/down
-; NOTE: This mod is forced whenever Spin Dash is enabled. THIS toggle is purely for those who don't want the spindash, but still want a delay.
-
-; Name: Camera Lag
-; Credit: DeltaW
-; Function: Enables the Sonic 3K Camera Lag w/ Spin Dash, Peelout, Flame Dash, and Drop Dash
-CameraDashLag: = (SpinDashEnabled|PeeloutEnabled|DropDashEnabled|ShieldsMode)
-; Automatically toggled when any of the above elective mods are enabled.
-
-; Name: S3K AfterImages (Incomplete: Add for Super Sonic)
-; Credit: Hitaxas (Wooloo Engine)
-; Function: Applies After-Image effects to the Speed Shoes
-AfterImagesOn: = 0
-
 ; Name: Random Monitors
 ; Credit: RetroKoH
 ; Function: All monitors are randomized a la Sonic 2 (2P)
 RandomMonitors: = 0
-
-; Name: Green Newtrons reappear
-; Credit: RetroKoH
-; Function: Green Newtrons reappear if you re-approach them after going away.
-GreenNewtronReappears: = 1
 
 ; Name: GHZ Boss Battle Delay
 ; Credit: RetroKoH
@@ -346,7 +247,7 @@ SMSResults: = 1
 ; Name: Dynamic Special Stage Walls
 ; Credit: Mercury
 ; Function: Dynamically loads the wall art in the Special Stages to free VRAM (for things like the HUD)
-DynamicSpecialStageWalls: = 0
+DynamicSpecialStageWalls: = 1
 
 ; Name: Smooth Special Stage Rotation and Jumping
 ; Credit: Cinossu and Devon
@@ -366,7 +267,7 @@ SmallerSpecialObjects: = 1
 ; Name: Special Stage Index Increases Only If Won
 ; Credit: Mercury
 ; Function: Makes the Special Stage index not increase when you fail the stage, allowing you to retry the previous stage.
-SpecialStageAdvancementMod: = 0
+SpecialStageAdvancementMod: = 1
 
 ; Name: HUD (and Time Limits) In Special Stage
 ; Credit: Mercury/RetroKoH
@@ -392,7 +293,7 @@ S4SpecialStages: = 0	; (Removes UP/DOWN, and R Blocks)
 ; Name: Special Stages Still Appear With All Emeralds
 ; Credit: Mercury
 ; Function: Makes the Special Stages still accessible even once all emeralds are collected.
-SpecialStagesWithAllEmeralds: = 0		; (Replaces Emeralds w/ 1-Ups if Emeralds are obtained)
+SpecialStagesWithAllEmeralds: = 1		; (Replaces Emeralds w/ 1-Ups if Emeralds are obtained)
 
 ; Perfect Bonuses are included here because it helps keep SS_Load efficient.
 AlteredSpecialStages: = (S4SpecialStages+SpecialStagesWithAllEmeralds+PerfectBonusEnabled)
@@ -458,12 +359,6 @@ ChunksInROM: = 1						; if set to 1, frees RAM ($B000-$C7FF)
 ; If enabled, LZ uses Water Surface sprites from Sonic 2's Aquatic Ruins Zone (albeit recolored to match LZ)
 AltWaterSurface: = 0
 ; Note that this mod is moot if the mod below is enabled
-
-; Name: S3K Underwater Palette Handling
-; Credit: ProjectFM (https://sonicresearch.org/community/index.php?threads/removing-the-water-surface-object-in-sonic-1.5975)
-; Uses S3K's method of applying the underwater palette, removing the need for the water surface object (if desired)
-S3KUnderwaterPalette: = 0				; if set to 1, the HBlank method is changed to that of S3K's.
-; I've made this a toggle because the visuals may or may not be desirable to the user.
 
 ; ----- DYNAMIC LEVEL ELEMENTS ---------------------------------------------------
 ; To include Level Palettes, Palette Cycling, Object PLCs, BGMs, Level Art (8x8, 16x16, 128x128), Collision

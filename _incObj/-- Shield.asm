@@ -129,19 +129,9 @@ Shi_Shield:	; Routine 2
 
 	; Mercury Shield/Invincibility Positioning Fix
 		move.b	obStatus(a0),d0
-		moveq	#10,d1
-
-	if CDBalancing
-		cmpi.b	#aniID_Balance2,(v_player+obAnim).w
-		beq.s	.shift
-		cmpi.b	#aniID_Balance3,(v_player+obAnim).w
-		bne.s	.noshift
-		bchg	#staFacing,d0
-		move.w	#4,d1
-	else	
+		moveq	#10,d1	
 		cmpi.b	#aniID_Balance,(v_player+obAnim).w
 		bne.s	.noshift
-	endif
 		
 	.shift:
 		sub.w	d1,obX(a0)
@@ -244,18 +234,8 @@ Shi_Flame:	; Routine 6
 	; Mercury Shield/Invincibility Positioning Fix
 		move.b	obStatus(a0),d0
 		moveq	#10,d1
-
-	if CDBalancing
-		cmpi.b	#aniID_Balance2,(v_player+obAnim).w
-		beq.s	.shift
-		cmpi.b	#aniID_Balance3,(v_player+obAnim).w
-		bne.s	.noshift
-		bchg	#staFacing,d0
-		move.w	#4,d1
-	else	
 		cmpi.b	#aniID_Balance,(v_player+obAnim).w
 		bne.s	.noshift
-	endif
 	
 	.shift:
 		sub.w	d1,obX(a0)
@@ -337,18 +317,8 @@ Shi_Bubble:	; Routine 8
 	; Mercury Shield/Invincibility Positioning Fix
 		move.b	obStatus(a0),d0
 		moveq	#10,d1
-
-		if CDBalancing
-			cmpi.b	#aniID_Balance2,(v_player+obAnim).w
-			beq.s	.shift
-			cmpi.b	#aniID_Balance3,(v_player+obAnim).w
-			bne.s	.noshift
-			bchg	#staFacing,d0
-			move.w	#4,d1
-		else	
-			cmpi.b	#aniID_Balance,(v_player+obAnim).w
-			bne.s	.noshift
-		endif
+		cmpi.b	#aniID_Balance,(v_player+obAnim).w
+		bne.s	.noshift
 		
 	.shift:
 		sub.w	d1,obX(a0)
@@ -415,18 +385,8 @@ Shi_Lightning:	; Routine $A
 	; Mercury Shield/Invincibility Positioning Fix
 		move.b	obStatus(a0),d0
 		moveq	#10,d1
-
-		if CDBalancing
-			cmpi.b	#aniID_Balance2,(v_player+obAnim).w
-			beq.s	.shift
-			cmpi.b	#aniID_Balance3,(v_player+obAnim).w
-			bne.s	.noshift
-			bchg	#staFacing,d0
-			move.w	#4,d1
-		else	
-			cmpi.b	#aniID_Balance,(v_player+obAnim).w
-			bne.s	.noshift
-		endif
+		cmpi.b	#aniID_Balance,(v_player+obAnim).w
+		bne.s	.noshift
 		
 	.shift:
 		sub.w	d1,obX(a0)

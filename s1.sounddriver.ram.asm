@@ -64,7 +64,7 @@ v_ring_speaker:			ds.b	1	; which speaker the "ring" sound is played in (00 = rig
 f_push_playing:			ds.b	1	; if set, prevents further push sounds from playing
 v_palmuscounter:		ds.b	1	; counter used to fix tempo for music in PAL regions
 
-	if SpinDashEnabled==1
+	if SpinDashEnabled
 v_spindashsfx1:			ds.b	1
 v_spindashsfx2:			ds.b	1
 v_spindashsfx3:			ds.b	1

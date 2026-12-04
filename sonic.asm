@@ -545,10 +545,6 @@ VBlank_Lag:
 	.waterbelow:
 		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
 
-	if S3KUnderwaterPalette
-		move.b	(v_hbla_line).w,(v_hbla_line_copy).w	; copy to previously unused RAM space to fix a flashing bug
-	endif
-
 		startZ80
 		; instead of branching back to VBla_Music, call directly.
 		jsr		(UpdateMusic).l
@@ -610,10 +606,6 @@ VBlank_Level:
 
 .waterbelow:
 		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
-
-	if S3KUnderwaterPalette
-		move.b	(v_hbla_line).w,(v_hbla_line_copy).w	; copy to previously unused RAM space to fix a flashing bug
-	endif
 
 		writeVRAM	v_hscrolltablebuffer,vram_hscroll
 		writeVRAM	v_spritetablebuffer,vram_sprites
@@ -692,10 +684,6 @@ VBlank_TitleCard:
 	.waterbelow:
 		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
 
-	if S3KUnderwaterPalette
-		move.b	(v_hbla_line).w,(v_hbla_line_copy).w	; copy to previously unused RAM space to fix a flashing bug
-	endif
-
 		writeVRAM	v_hscrolltablebuffer,vram_hscroll
 		writeVRAM	v_spritetablebuffer,vram_sprites
 		
@@ -720,11 +708,6 @@ VBlank_Unused2:
 VBlank_Fade:
 		bsr.w	ReadPad_Palette_Sprites_HScroll	; read joypad, DMA palettes, sprites and hscroll
 		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
-
-	if S3KUnderwaterPalette
-		move.b	(v_hbla_line).w,(v_hbla_line_copy).w	; copy to previously unused RAM space to fix a flashing bug
-	endif
-
 		bra.w	Process_PLC						; decompress up to 9 cells of Nemesis gfx
 ; ===========================================================================
 
@@ -796,54 +779,6 @@ ReadPad_Palette_Sprites_HScroll:
 
 
 HBlank:
-
-	if S3KUnderwaterPalette
-		tst.w	(f_hbla_pal).w			; is palette set to change?
-		beq.s	.nochg					; if not, branch
-		move.w	#0,(f_hbla_pal).w
-		movem.l	d0-d1/a0-a2,-(sp)
-
-		lea		(vdp_data_port).l,a1
-		move.w	#$8A00+223,4(a1)		; reset HBlank register
-		stopZ80
-
-		waitZ80
-		movea.l	(v_watertranstable).w,a2	; load stored transition table to a2
-		moveq	#$F,d0						; adjust to push artifacts off screen
-
-	.loop:
-		dbf		d0,.loop				; waste a few cycles here
-
-		move.w	(a2)+,d1
-		move.b	(v_hbla_line_copy).w,d0		; previously unused RAM space utilized to fix a flashing bug
-		subi.b	#200,d0					; is H-int occuring below line 200?
-		bcs.s	.transferColors			; if it is, branch
-		sub.b	d0,d1
-		bcs.s	.skipTransfer
-
-	.transferColors:
-		move.w	(a2)+,d0
-		lea		(v_palette_water).w,a0	; get palette from RAM
-		adda.w	d0,a0
-		addi.w	#$C000,d0
-		swap	d0
-		move.l	d0,4(a1)				; write to CRAM at appropriate address
-		move.l	(a0)+,(a1)				; transfer two colors to CRAM
-		move.w	(a0)+,(a1)				; transfer the third color to CRAM
-		nop
-		nop
-		moveq	#$24,d0
-
-	.wasteSomeCycles:
-		dbf		d0,.wasteSomeCycles
-		dbf		d1,.transferColors		; repeat for number of colors
-
-	.skipTransfer:
-		startZ80
-		movem.l	(sp)+,d0-d1/a0-a2
-	
-	else
-	
 		disable_ints
 		tst.w	(f_hbla_pal).w			; is palette set to change?
 		beq.s	.nochg					; if not, branch
@@ -859,7 +794,6 @@ HBlank:
 
 		move.w	#$8A00+223,4(a1)		; reset HBlank register
 		movem.l	(sp)+,a0-a1				; restore a0-a1 from stack
-	endif
 
 		tst.b	(f_hblank_run_snd).w	; is flag set to update sound & some graphics during HBlank?
 		bne.s	.update_hblank			; if yes, branch
@@ -1148,17 +1082,6 @@ LoadUncArt2:
 		move.w	(sp)+,sr
 		rts
 ; ===========================================================================
-
-; ---------------------------------------------------------------------------
-; Subroutine to load PLCs for levels
-; I added this due to splitting level PLCs from the rest
-; This should make a dynamic PLC toggle easier to manage.
-; ---------------------------------------------------------------------------
-
-AddLevelPLC:
-		movem.l	a1-a2,-(sp)
-		lea		(LevelLoadCues).l,a1
-		bra.s	LoadPLC
 
 ; ---------------------------------------------------------------------------
 ; Subroutine to load pattern load cues (aka to queue pattern load requests)
@@ -1890,72 +1813,12 @@ LoadSSRingFrame:
 		jmp		(QueueDMATransfer).w
 ; ===========================================================================
 
-; ---------------------------------------------------------------------------
-; End-of-act signpost pattern loading subroutine
-; No longer loads signpost art. Actually loads Hidden Points and Ring Flash
-; ---------------------------------------------------------------------------
-
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
-
-
-SignpostArtLoad:
-		tst.w	(v_debuguse).w		; is debug mode	being used?
-		bne.w	.exit				; if yes, branch
-		cmpi.b	#2,(v_act).w		; is act number 02 (act 3)?
-		beq.s	.exit				; if yes, branch
-
-		move.w	(v_screenposx).w,d0
-		move.w	(v_limitright).w,d1
-		subi.w	#$100,d1
-		cmp.w	d1,d0				; has Sonic reached the	edge of	the level?
-		blt.s	.exit				; if not, branch
-		tst.b	(f_timecount).w
-		beq.s	.exit
-		cmp.w	(v_limitleft).w,d1
-		beq.s	.exit
-		move.w	d1,(v_limitleft).w	; move left boundary to current screen position
-		moveq	#plcid_Signpost,d0
-		bra.w	NewPLC				; load signpost	patterns
-
-.exit:
-		rts	
-; End of function SignpostArtLoad
-
-; ===========================================================================
 		include "_screens/Special Stage.asm"
 
 		include "_anim/Try Again & End Eggman.asm"
 		include	"_incObj/-- End Screen Objects.asm"			; Try Again & End Eggman; Emeralds
 
 		include	"_incObj/sub AnimateSprite.asm"		; Moved here to make every jmp use ().w address mode
-
-
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
-
-; Produces a VRAM plane access command from coordinates
-; Parameters:
-; d4 = Relative Y coordinate
-; d5 = Relative X coordinate
-; Returns VDP command in d0
-Calc_VRAM_Pos:
-		add.w	(a3),d5
-Calc_VRAM_Pos_2:
-		add.w	4(a3),d4
-		; Floor the coordinates to the nearest pair of tiles (the size of a block).
-		; Also note that this wraps the value to the size of the plane:
-		; The plane is 64*8 wide, so wrap at $100, and it's 32*8 tall, so wrap at $200
-		andi.w	#$F0,d4
-		andi.w	#$1F0,d5
-		; Transform the adjusted coordinates into a VDP command
-		lsl.w	#4,d4
-		lsr.w	#2,d5
-		add.w	d5,d4
-		moveq	#3,d0	; Highest bits of plane VRAM address
-		swap	d0
-		move.w	d4,d0
-		rts	
-; End of function Calc_VRAM_Pos
-
 
 		include	"_incObj/-- Explosions.asm"
 
@@ -2044,18 +1907,12 @@ ObjectsDisplayOnly:
 		include	"_incObj/sub DeleteObject.asm"
 
 		include "_inc/BuildSprites.asm"
-
-		include "_inc/Rings Manager.asm"
 		include "_inc/BuildHUD.asm"
 		include	"_incObj/sub ChkObjectVisible.asm"
-
-		include "_inc/Object Manager.asm"
 
 		include	"_incObj/sub FindFreeObj.asm"
 
 		include "_incObj/sub RememberState.asm"
-
-		include "_incObj/sub ApplySpeedSettings.asm"
 
 		include	"_anim/Drowning Countdown.asm"
 		include	"_incObj/-- Drowning Countdown.asm"
@@ -2846,15 +2703,9 @@ Art_LivesNums:	binclude	"artunc/Lives Counter Numbers.unc" ; 8x8 pixel numbers o
 
 		include	"_incObj/DebugMode.asm"
 		include "_inc/DebugList.asm"
-		include	"_inc/LevelHeaders.asm"
 		include	"_inc/Pattern Load Cues.asm"
-		include	"_inc/Pattern Load Cues - Levels.asm"
 
 		align	$200
-
-		rept $300
-			dc.b	$FF
-		endm
 
 Nem_SegaLogo:	binclude	"artnem/Sega Logo.nem" ; large Sega logo
 			even
@@ -3026,13 +2877,6 @@ Nem_GhzWall2:	binclude	"artnem/GHZ Edge Wall.nem"
 ; ---------------------------------------------------------------------------
 ; Compressed graphics - LZ stuff
 ; ---------------------------------------------------------------------------
-	if AltWaterSurface
-Nem_Water:		binclude	"artnem/LZ Water Surface Alt.nem"
-		even
-	else
-Nem_Water:		binclude	"artnem/LZ Water Surface.nem"
-		even
-	endif
 Nem_Waterfall:	binclude	"artnem/LZ Waterfall.nem"	; Split Waterfall and Splash -- RetroKoH VRAM Reshuffle
 		even
 Nem_Splash:		binclude	"artnem/Water Splash.nem"	; To-Do: Make uncompressed and load in dash dust spot -- RetroKoH VRAM Reshuffle
@@ -3683,13 +3527,6 @@ Art_SbzSmoke:	binclude	"artunc/SBZ Background Smoke.unc"
 		include	"_maps/SLZ Circling Platform.asm"
 		include	"_maps/Staircase.asm"
 		include	"_maps/Pylon.asm"
-
-	if AltWaterSurface
-		include "_maps/Water Surface Alt.asm"
-	else
-		include	"_maps/Water Surface.asm"
-	endif
-
 		include	"_maps/Pole that Breaks.asm"
 		include	"_maps/Flapping Door.asm"
 		include	"_maps/Invisible Barriers.asm"
@@ -3825,15 +3662,10 @@ Art_Signpost:	binclude	"artunc/Signpost.unc"				; End-of-level Signpost -- Retro
 Art_BigRing:	binclude	"artunc/Giant Ring.unc"				; Giant Ring -- RetroKoH VRAM Overhaul
 		even
 
-	if (SpinDashEnabled|SkidDustEnabled)
+	if (SkidDustEnabled)
 Art_Effects:	binclude	"artunc/Dust Effects.unc"			; Spindash/Skid Dust
 		even
 				include "_maps/Effects.asm"
-	endif
-
-	if RandomMonitors
-Art_Mon_Rand:	binclude	"artunc/Monitors - Random.unc"		; Monitor Art Mod
-		even
 	endif
 
 	; RetroKoH Optimal Title Cards for VRAM/SpritePiece Reduction
@@ -3860,348 +3692,6 @@ Art_BossFace:	binclude	"artunc/Boss - Face.unc"
 
 Art_BossFlame:	binclude	"artunc/Boss - Exhaust Flame.unc"
 		even
-
-; ---------------------------------------------------------------------------
-; Level	layout index -- MJ: unused data and BG data have been stripped out
-; Offsets are now long-length to allow for more efficient loading - RetroKoH
-; If you add a TON of entries and NEED word-length offsets, use the alternate
-; loading method commented out in LevelLayoutLoad (Credit: Vladikcomper)
-; ---------------------------------------------------------------------------
-Level_Index:
-		; GHZ
-		dc.l Level_GHZ1
-		dc.l Level_GHZ2
-		dc.l Level_GHZ3
-		dc.l Level_Null
-		; LZ
-		dc.l Level_LZ1
-		dc.l Level_LZ2
-		dc.l Level_LZ3
-		dc.l Level_SBZ3
-		; MZ
-		dc.l Level_MZ1
-		dc.l Level_MZ2
-		dc.l Level_MZ3
-		dc.l Level_Null
-		; SLZ
-		dc.l Level_SLZ1
-		dc.l Level_SLZ2
-		dc.l Level_SLZ3
-		dc.l Level_Null
-		; SYZ
-		dc.l Level_SYZ1
-		dc.l Level_SYZ2
-		dc.l Level_SYZ3
-		dc.l Level_Null
-		; SBZ
-		dc.l Level_SBZ1
-		dc.l Level_SBZ2
-		dc.l Level_SBZ2
-		dc.l Level_Null
-		zonewarning Level_Index,16
-		; Ending
-		dc.l Level_End
-		dc.l Level_End
-		dc.l Level_Null
-		dc.l Level_Null
-
-Level_Null:
-
-Level_GHZ1:	binclude	"levels/ghz1.kos"
-		even
-Level_GHZ2:	binclude	"levels/ghz2.kos"
-		even
-Level_GHZ3:	binclude	"levels/ghz3.kos"
-		even
-
-Level_LZ1:	binclude	"levels/lz1.kos"
-		even
-Level_LZ2:	binclude	"levels/lz2.kos"
-		even
-Level_LZ3:	binclude	"levels/lz3.kos"
-		even
-Level_SBZ3:	binclude	"levels/sbz3.kos"
-		even
-
-Level_MZ1:	binclude	"levels/mz1.kos"
-		even
-Level_MZ2:	binclude	"levels/mz2.kos"
-		even
-Level_MZ3:	binclude	"levels/mz3.kos"
-		even
-
-Level_SLZ1:	binclude	"levels/slz1.kos"
-		even
-Level_SLZ2:	binclude	"levels/slz2.kos"
-		even
-Level_SLZ3:	binclude	"levels/slz3.kos"
-		even
-
-Level_SYZ1:	binclude	"levels/syz1.kos"
-		even
-Level_SYZ2:	binclude	"levels/syz2.kos"
-		even
-Level_SYZ3:	binclude	"levels/syz3.kos"
-		even
-
-Level_SBZ1:	binclude	"levels/sbz1.kos"
-		even
-Level_SBZ2:	binclude	"levels/sbz2.kos"
-		even
-
-Level_End:	binclude	"levels/ending.kos"
-		even
-
-		align	$100
-
-; ---------------------------------------------------------------------------
-; Sprite locations index
-; Offsets are now long-length to allow for more efficient loading - RetroKoH
-; If you add a TON of entries and NEED word-length offsets, use the alternate
-; loading method commented out in Object Manager.asm (Credit: Vladikcomper)
-; ---------------------------------------------------------------------------
-ObjPos_Index:
-		; GHZ
-		dc.l ObjPos_GHZ1
-		dc.l ObjPos_GHZ2
-		dc.l ObjPos_GHZ3
-		dc.l ObjPos_Null
-		; LZ
-		dc.l ObjPos_LZ1
-		dc.l ObjPos_LZ2
-		dc.l ObjPos_LZ3
-		dc.l ObjPos_SBZ3
-		; MZ
-		dc.l ObjPos_MZ1
-		dc.l ObjPos_MZ2
-		dc.l ObjPos_MZ3
-		dc.l ObjPos_Null
-		; SLZ
-		dc.l ObjPos_SLZ1
-		dc.l ObjPos_SLZ2
-		dc.l ObjPos_SLZ3
-		dc.l ObjPos_Null
-		; SYZ
-		dc.l ObjPos_SYZ1
-		dc.l ObjPos_SYZ2
-		dc.l ObjPos_SYZ3
-		dc.l ObjPos_Null
-		; SBZ
-		dc.l ObjPos_SBZ1
-		dc.l ObjPos_SBZ2
-		dc.l ObjPos_FZ
-		dc.l ObjPos_Null
-		zonewarning ObjPos_Index,$10
-		; Ending
-		dc.l ObjPos_End
-		dc.l ObjPos_End
-		dc.l ObjPos_End
-		dc.l ObjPos_End
-		; --- Put extra object data here. ---
-ObjPosLZPlatform_Index:
-		dc.l ObjPos_LZ1pf1, ObjPos_LZ1pf2
-		dc.l ObjPos_LZ2pf1, ObjPos_LZ2pf2
-		dc.l ObjPos_LZ3pf1, ObjPos_LZ3pf2
-		dc.l ObjPos_LZ1pf1, ObjPos_LZ1pf2
-ObjPosSBZPlatform_Index:
-		dc.l ObjPos_SBZ1pf1, ObjPos_SBZ1pf2
-		dc.l ObjPos_SBZ1pf3, ObjPos_SBZ1pf4
-		dc.l ObjPos_SBZ1pf5, ObjPos_SBZ1pf6
-		dc.l ObjPos_SBZ1pf1, ObjPos_SBZ1pf2
-
-		dc.b $FF, $FF, 0, 0, 0,	0
-
-	if ShieldsMode
-ObjPos_GHZ1:	binclude	"objpos/S3K Monitors/ghz1.bin"
-		even
-ObjPos_GHZ2:	binclude	"objpos/S3K Monitors/ghz2.bin"
-		even
-ObjPos_GHZ3:	binclude	"objpos/S3K Monitors/ghz3.bin"
-		even
-ObjPos_LZ1:		binclude	"objpos/S3K Monitors/lz1.bin"
-		even
-ObjPos_LZ2:		binclude	"objpos/S3K Monitors/lz2.bin"
-		even
-ObjPos_LZ3:		binclude	"objpos/S3K Monitors/lz3.bin"
-		even
-ObjPos_MZ1:		binclude	"objpos/S3K Monitors/mz1.bin"
-		even
-ObjPos_MZ2:		binclude	"objpos/S3K Monitors/mz2.bin"
-		even
-ObjPos_MZ3:		binclude	"objpos/S3K Monitors/mz3.bin"
-		even
-ObjPos_SLZ1:	binclude	"objpos/S3K Monitors/slz1.bin"
-		even
-ObjPos_SLZ2:	binclude	"objpos/S3K Monitors/slz2.bin"
-		even
-ObjPos_SLZ3:	binclude	"objpos/S3K Monitors/slz3.bin"
-		even
-ObjPos_SYZ1:	binclude	"objpos/S3K Monitors/syz1.bin"
-		even
-ObjPos_SYZ2:	binclude	"objpos/S3K Monitors/syz2.bin"
-		even
-ObjPos_SYZ3:	binclude	"objpos/S3K Monitors/syz3.bin"
-		even
-ObjPos_SBZ1:	binclude	"objpos/S3K Monitors/sbz1.bin"
-		even
-ObjPos_SBZ2:	binclude	"objpos/S3K Monitors/sbz2.bin"
-		even
-
-	else
-ObjPos_GHZ1:	binclude	"objpos/ghz1.bin"
-		even
-ObjPos_GHZ2:	binclude	"objpos/ghz2.bin"
-		even
-ObjPos_GHZ3:	binclude	"objpos/ghz3.bin"
-		even
-ObjPos_LZ1:		binclude	"objpos/lz1.bin"
-		even
-ObjPos_LZ2:		binclude	"objpos/lz2.bin"
-		even
-ObjPos_LZ3:		binclude	"objpos/lz3.bin"
-		even
-ObjPos_MZ1:		binclude	"objpos/mz1.bin"
-		even
-ObjPos_MZ2:		binclude	"objpos/mz2.bin"
-		even
-ObjPos_MZ3:		binclude	"objpos/mz3.bin"
-		even
-ObjPos_SLZ1:	binclude	"objpos/slz1.bin"
-		even
-ObjPos_SLZ2:	binclude	"objpos/slz2.bin"
-		even
-ObjPos_SLZ3:	binclude	"objpos/slz3.bin"
-		even
-ObjPos_SYZ1:	binclude	"objpos/syz1.bin"
-		even
-ObjPos_SYZ2:	binclude	"objpos/syz2.bin"
-		even
-ObjPos_SYZ3:	binclude	"objpos/syz3.bin"
-		even
-ObjPos_SBZ1:	binclude	"objpos/sbz1.bin"
-		even
-ObjPos_SBZ2:	binclude	"objpos/sbz2.bin"
-		even
-	endif
-
-ObjPos_SBZ3:	binclude	"objpos/sbz3.bin"
-		even
-ObjPos_FZ:		binclude	"objpos/fz.bin"
-		even
-ObjPos_LZ1pf1:	binclude	"objpos/lz1pf1.bin"
-		even
-ObjPos_LZ1pf2:	binclude	"objpos/lz1pf2.bin"
-		even
-ObjPos_LZ2pf1:	binclude	"objpos/lz2pf1.bin"
-		even
-ObjPos_LZ2pf2:	binclude	"objpos/lz2pf2.bin"
-		even
-ObjPos_LZ3pf1:	binclude	"objpos/lz3pf1.bin"
-		even
-ObjPos_LZ3pf2:	binclude	"objpos/lz3pf2.bin"
-		even
-ObjPos_SBZ1pf1:	binclude	"objpos/sbz1pf1.bin"
-		even
-ObjPos_SBZ1pf2:	binclude	"objpos/sbz1pf2.bin"
-		even
-ObjPos_SBZ1pf3:	binclude	"objpos/sbz1pf3.bin"
-		even
-ObjPos_SBZ1pf4:	binclude	"objpos/sbz1pf4.bin"
-		even
-ObjPos_SBZ1pf5:	binclude	"objpos/sbz1pf5.bin"
-		even
-ObjPos_SBZ1pf6:	binclude	"objpos/sbz1pf6.bin"
-		even
-ObjPos_End:		binclude	"objpos/ending.bin"
-		even
-ObjPos_Null:	dc.b $FF, $FF, 0, 0, 0, 0
-
-		rept $63C
-		dc.b $FF
-		endm
-
-; --------------------------------------------------------------------------------------
-; Offset index of ring locations - RetroKoH S3K Rings Manager
-; Offsets are now long-length to allow for more efficient loading - RetroKoH
-; If you add a TON of entries and NEED word-length offsets, use the alternate
-; loading method commented out in RingsManager.asm (Credit: Vladikcomper)
-; --------------------------------------------------------------------------------------
-RingPos_Index:
-		; GHZ
-		dc.l RingPos_GHZ1
-		dc.l RingPos_GHZ2
-		dc.l RingPos_GHZ3
-		dc.l RingPos_Null
-		; LZ
-		dc.l RingPos_LZ1
-		dc.l RingPos_LZ2
-		dc.l RingPos_LZ3
-		dc.l RingPos_SBZ3
-		; MZ
-		dc.l RingPos_MZ1
-		dc.l RingPos_MZ2
-		dc.l RingPos_MZ3
-		dc.l RingPos_Null
-		; SLZ
-		dc.l RingPos_SLZ1
-		dc.l RingPos_SLZ2
-		dc.l RingPos_SLZ3
-		dc.l RingPos_Null
-		; SYZ
-		dc.l RingPos_SYZ1
-		dc.l RingPos_SYZ2
-		dc.l RingPos_SYZ3
-		dc.l RingPos_Null
-		; SBZ
-		dc.l RingPos_SBZ1
-		dc.l RingPos_SBZ2
-		dc.l RingPos_Null
-		dc.l RingPos_Null
-		zonewarning RingPos_Index,$10
-		; Ending
-		dc.l RingPos_Null
-		dc.l RingPos_Null
-		dc.l RingPos_Null
-		dc.l RingPos_Null
-
-RingPos_GHZ1:	binclude	"ringpos/ghz1.bin"
-		even
-RingPos_GHZ2:	binclude	"ringpos/ghz2.bin"
-		even
-RingPos_GHZ3:	binclude	"ringpos/ghz3.bin"
-		even
-RingPos_LZ1:	binclude	"ringpos/lz1.bin"
-		even
-RingPos_LZ2:	binclude	"ringpos/lz2.bin"
-		even
-RingPos_LZ3:	binclude	"ringpos/lz3.bin"
-		even
-RingPos_SBZ3:	binclude	"ringpos/sbz3.bin"
-		even
-RingPos_MZ1:	binclude	"ringpos/mz1.bin"
-		even
-RingPos_MZ2:	binclude	"ringpos/mz2.bin"
-		even
-RingPos_MZ3:	binclude	"ringpos/mz3.bin"
-		even
-RingPos_SLZ1:	binclude	"ringpos/slz1.bin"
-		even
-RingPos_SLZ2:	binclude	"ringpos/slz2.bin"
-		even
-RingPos_SLZ3:	binclude	"ringpos/slz3.bin"
-		even
-RingPos_SYZ1:	binclude	"ringpos/syz1.bin"
-		even
-RingPos_SYZ2:	binclude	"ringpos/syz2.bin"
-		even
-RingPos_SYZ3:	binclude	"ringpos/syz3.bin"
-		even
-RingPos_SBZ1:	binclude	"ringpos/sbz1.bin"
-		even
-RingPos_SBZ2:	binclude	"ringpos/sbz2.bin"
-		even
-RingPos_Null:	dc.b 0, 0, 0, 0, $FF, $FF, $FF, $FF
-
 
 		rept $63C
 		dc.b $FF

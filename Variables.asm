@@ -188,11 +188,7 @@ v_jpadpressed_dup_xyz:		ds.b	1	; joypad input - pressed, duplicate (Hivebrain 6-
 v_jpadheld_actual_xyz:		ds.b	1	; joypad input - held, actual (Hivebrain 6-button support)
 v_jpadpressed_actual_xyz:	ds.b	1	; joypad input - pressed, actual (Hivebrain 6-button support)
 
-	if S3KUnderwaterPalette
-v_watertranstable:	ds.l	1		; address of the water transition table
-	else
 				ds.l	1		; unused
-	endif
 
 v_levelheader_id:	ds.w	1		; ID of the Level Header (2 bytes)
 v_vdp_buffer1:		ds.w	1		; VDP register $81 buffer - contains $8134 which is sent to vdp_control_port
@@ -473,20 +469,7 @@ v_oscillate:		ds.w	1		; oscillation bitfield
 v_timingandscreenvariables:
 v_timingvariables:	ds.b	$40		; values which oscillate - for swinging platforms, et al
 
-				ds.b	$1D		; unused
-
-	if CameraDashLag
-v_cameralag:		ds.b	1		; camera lag after launching Spin Dash, Drop Dash, Flame Dash, or Drop Dash (1 byte)
-	else
-				ds.b	1		; unused
-	endif
-v_scrolldelay:		ds.b	1		; scroll delay timer (1 byte)
-
-	if S3KUnderwaterPalette
-v_hbla_line_copy:	ds.b	1		; copy of v_hbla_line to fix a flashing bug
-	else
-				ds.b	1		; unused
-	endif
+				ds.b	$20		; unused
 
 v_ani0_time:		ds.b	1		; synchronised sprite animation 0 - time until next frame (used for synchronised animations)
 v_ani0_frame:		ds.b	1		; synchronised sprite animation 0 - current frame

@@ -155,11 +155,6 @@ Debug_SpecialControl:
 		btst	#bitB,(v_jpadpressed_actual).w				; is button B pressed?
 		beq.s	.stayindebug						; if not, branch
 		clr.w	(v_debuguse).w						; deactivate debug mode
-
-	if (ShieldsMode|DropDashEnabled)
-		jsr		(Reset_Sonic_Position_Array).l
-	endif
-
 		clr.w	(v_ssangle).w
 
 	if S4SpecialStages

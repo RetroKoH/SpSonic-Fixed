@@ -53,19 +53,10 @@ BuildSprites_Objects:
 		bsr.w	BuildHUD					; build during gameplay and demos, not during the credits
 	; S2 HUD Manager End
 
-.noHUD:
+	.noHUD:
 		lea		(v_spritequeue).w,a5
 
 loc_1AD4A:
-	; RetroKoH S3K Rings Manager
-		cmpa.l	#priority2,a5				; Only draw rings at a specific priority.
-		bne.s	.cont
-		tst.b	(f_levelstarted).w			; Skip drawing rings if flag is not set.
-		beq.s	.cont
-		bsr.w	BuildRings
-
-.cont:
-	; S3K Rings Manager End
 		tst.w	(a5)
 		beq.w	BuildSprites_NextLevel
 		lea		2(a5),a4
