@@ -499,7 +499,7 @@ VBla_Index:		offsetTable
 		offsetTableEntry.w	VBlank_Sega				; $02
 		offsetTableEntry.w	VBlank_Title			; $04
 		offsetTableEntry.w	VBlank_Unused			; $06
-		offsetTableEntry.w	VBlank_Level			; $08
+		offsetTableEntry.w	VBlank_Unused			; $08
 		offsetTableEntry.w	VBlank_Special			; $0A
 		offsetTableEntry.w	VBlank_TitleCard		; $0C
 		offsetTableEntry.w	VBlank_Unused2			; $0E ???
@@ -587,51 +587,6 @@ VBlank_Unused:
 
 ; $10 - PauseGame> Pause_Loop
 VBlank_Pause:
-		cmpi.b	#id_Special,(v_gamemode).w		; is game on special stage?
-		beq.w	VBlank_Special					; if yes, branch
-
-; 8 - GM_Level> Level_MainLoop, Level_FDLoop, Level_DelayLoop
-VBlank_Level:
-		stopZ80
-		waitZ80
-		bsr.w	ReadJoypads
-		tst.b	(f_water_pal_full).w					; is the water above top of screen?
-		bne.s	.waterabove						; if yes, branch
-
-		writeCRAM	v_palette,0					; copy normal palette to CRAM (water palette will be copied by HBlank later)
-		bra.s	.waterbelow
-
-.waterabove:
-		writeCRAM	v_palette_water,0			; copy water palette to CRAM
-
-.waterbelow:
-		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
-
-		writeVRAM	v_hscrolltablebuffer,vram_hscroll
-		writeVRAM	v_spritetablebuffer,vram_sprites
-
-		bsr.w		ProcessDMAQueue				; Mercury Use DMA Queue
-
-		startZ80
-		movem.l	(v_screenposx).w,d0-d7			; copy all camera & bg x/y positions to d0-d7
-		movem.l	d0-d7,(v_screenposx_dup).w		; create duplicates in RAM
-		movem.l	(v_fg_scroll_flags).w,d0-d1		; copy all fg/bg redraw direction flags to d0-d1
-		movem.l	d0-d1,(v_fg_scroll_flags_dup).w	; create duplicates in RAM
-		cmpi.b	#96,(v_hbla_line).w				; is HBlank set to run on line 96 or below? (42% of the way down the screen)
-		bhs.s	Demo_Time						; if yes, branch
-		move.b	#1,(f_hblank_run_snd).w		; set flag to run sound driver on HBlank
-		addq.l	#4,sp
-		bra.w	VBla_Exit
-
-; ---------------------------------------------------------------------------
-; Subroutine to	run a demo for an amount of time
-; ---------------------------------------------------------------------------
-
-Demo_Time:
-		rts	
-; End of function Demo_Time
-; ===========================================================================
-
 VBlank_Special:
 		stopZ80
 		waitZ80
@@ -806,7 +761,6 @@ HBlank:
 	.update_hblank:
 		move.b	#0,(f_hblank_run_snd).w
 		movem.l	d0-a6,-(sp)
-		bsr.w	Demo_Time
 		jsr		(UpdateMusic).l
 		movem.l	(sp)+,d0-a6
 		rte	

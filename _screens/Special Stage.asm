@@ -3,6 +3,8 @@
 ; ---------------------------------------------------------------------------
 
 GM_Special:
+		move.b	#id_Special,(v_gamemode).w			; redundant on first run
+
 		move.w	#sfx_EnterSS,d0
 		bsr.w	QueueSound2							; play special stage entry sound
 		bsr.w	PaletteWhiteOut						; fade to white from previous gamemode
@@ -24,8 +26,6 @@ GM_Special:
 		bsr.w	SS_BGLoad
 		moveq	#plcid_SpecialStage,d0
 		bsr.w	QuickPLC							; load special stage patterns
-		
-		bsr.w	LoadSSRingFrame
 
 		clearRAM v_objspace
 		clearRAM v_levelvariables
@@ -89,13 +89,26 @@ GM_Special:
 		move.b	#1,(f_debugmode).w					; enable debug mode
 
 SS_NoDebug:
+; This draws one frame with neutral input while the display is off,
+; so Sonic and the maze are already in place as the palette fades in.
+	if HUDInSpecialStage==1
+		move.b	#2,(f_levelstarted).w				; Mercury HUD in Special Stage
+	endif
+
+		disable_ints
+		clr.w	(v_jpadheld_dup).w
+		jsr		(SpecialObjects).l
+		bsr.w	SS_DrawFrame
+		bsr.w	LoadSSRingFrame
+
+	if DynamicSpecialStageWalls
+		jsr		(SS_LoadWalls).l
+	endif
+
 		move.w	(v_vdp_buffer1).w,d0
 		ori.b	#$40,d0
 		move.w	d0,(vdp_control_port).l
 		bsr.w	PaletteWhiteIn
-	if HUDInSpecialStage=1
-		move.b	#2,(f_levelstarted).w				; Mercury HUD In Special Stage
-	endif
 
 ; ---------------------------------------------------------------------------
 ; Main Special Stage loop
@@ -131,28 +144,13 @@ SS_MainLoop:
 SS_SkipHUDScroll:
 	endif
 
-		jsr		(BuildSprites_Objects).l
-		jsr		(SS_ShowLayout).l					; display layout
-		bsr.w	SS_BGAnimate						; animate background
-		tst.w	(f_demo).w							; is demo mode on?
-		beq.s	.not_demo							; if not, branch
-		tst.w	(v_countdown).w						; is there time left on the demo?
-		beq.w	SS_ToSegaScreen						; if not, branch
+		bsr.w	SS_DrawFrame						; render layout and sprites; animate
 
-	.not_demo:
-		bra.s	SS_MainLoop
 		cmpi.b	#id_Special,(v_gamemode).w			; is game mode $10 (special stage)?
 		beq.w	SS_MainLoop							; if yes, branch
 
-		tst.w	(f_demo).w							; is demo mode on?
-		bne.w	SS_ToLevel							; if yes, branch
-		move.b	#id_Level,(v_gamemode).w			; set screen mode to $0C (level)
-		cmpi.w	#(id_SBZ<<8)+3,(v_zone).w			; is level number higher than FZ?
-		blo.s	.level_ok							; if not, branch
-		clr.w	(v_zone).w							; set to GHZ1
-
-	.level_ok:
 		move.w	#60,(v_countdown).w					; set delay time to 1 second
+	; To-Do (Fixed) The loop takes one palette step every three frames, so 63 frames gives it the 21 steps it needs to reach full white.
 		move.w	#$3F,(v_pfade_start).w
 		clr.w	(v_palchgspeed).w
 
@@ -161,9 +159,7 @@ SS_FinishLoop:
 		bsr.w	WaitForVBla
 		move.w	(v_jpadheld_actual).w,(v_jpadheld_dup).w
 		jsr		(SpecialObjects).l
-		jsr		(BuildSprites_Objects).l
-		jsr		(SS_ShowLayout).l
-		bsr.w	SS_BGAnimate
+		bsr.w	SS_DrawFrame						; render layout and sprites; animate
 		subq.w	#1,(v_palchgspeed).w
 		bpl.s	.leave_palette						; branch if palette timer is 0 or higher
 		move.w	#2,(v_palchgspeed).w				; set palette update delay to 2 frames
@@ -239,7 +235,7 @@ LoadSSBase:
 
 		enable_ints
 		moveq	#palid_SSResult,d0
-		bsr.w	PalLoad								; load results screen palette
+		bsr.w	PalLoad_Fade						; load results screen palette (To-Do Fixed: Do this in Fixed too?)
 		moveq	#plcid_Main,d0
 		bsr.w	NewPLC
 		moveq	#plcid_SSResult,d0
@@ -274,31 +270,42 @@ LoadSSBase:
 		clr.b	(f_levelstarted).w					; remove HUD
 	endif
 
+		move.w	#22,(v_countdown).w
+
 SS_NormalExit:
 		bsr.w	PauseGame
 		move.b	#$C,(v_vbla_routine).w
 		bsr.w	WaitForVBla
-		addq.w	#1,(v_framecount).w					; add 1 to level timer (now used for emerald flickering)
+		addq.w	#1,(v_framecount).w
 		jsr		(ExecuteObjects).l
 		jsr		(BuildSprites).l
 		bsr.w	RunPLC
-		tst.b	(f_restart).w
-		beq.s	SS_NormalExit
+
 		tst.l	(v_plc_buffer).w
 		bne.s	SS_NormalExit
-		move.w	#sfx_EnterSS,d0
-		bsr.w	QueueSound2							; play special stage exit sound
-		bra.w	PaletteWhiteOut
+
+		tst.w	(v_countdown).w
+		beq.s	.check_restart
+		bsr.w	WhiteIn_FromWhite
+		subq.w	#1,(v_countdown).w
+		bra.s	SS_NormalExit
+
+	.check_restart:
+		tst.b	(f_restart).w
+		beq.s	SS_NormalExit
+		rts
 ; ===========================================================================
 
+; Unused
 SS_ToSegaScreen:
 		move.b	#id_Sega,(v_gamemode).w				; goto Sega screen
 		rts
+; ===========================================================================
 
-SS_ToLevel:	; Check if branch to this is needed
-		cmpi.b	#id_Level,(v_gamemode).w
-		beq.s	SS_ToSegaScreen
-		rts
+SS_DrawFrame:
+		jsr		(BuildSprites_Objects).l
+		jsr		(SS_ShowLayout).l
+		bra.w	SS_BGAnimate
 ; ===========================================================================
 
 ; ---------------------------------------------------------------------------
