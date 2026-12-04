@@ -74,12 +74,6 @@ GM_Special:
 		bsr.w	QueueSound1							; play special stage BG	music
 	endif
 
-		lea		DemoDataPtr(pc),a1
-		moveq	#6,d0								; use demo #6
-		add.w	d0,d0								; Filter: *2 instead of *4
-		movea.w	(a1,d0.w),a1						; Filter: Changed from .l to .w
-		move.b	1(a1),(v_btnpushtime2).w			; load 1st button press duration (v_demo_input_time)
-		subq.b	#1,(v_btnpushtime2).w
 		moveq	#0,d0
 		move.w	d0,(v_ssangle).w					; set stage angle to "upright"
 		move.w	d0,(v_btnpushtime1).w
@@ -116,7 +110,6 @@ SS_MainLoop:
 		addq.w	#1,(v_framecount).w					; add 1 to level timer
 	endc	; HUD in Special Stage End
 
-		bsr.w	MoveSonicInDemo
 		move.w	(v_jpadheld_actual).w,(v_jpadheld_dup).w
 		jsr		(SpecialObjects).l					; run SS Sonic and Debug Cursor objects only
 
@@ -147,6 +140,7 @@ SS_SkipHUDScroll:
 		beq.w	SS_ToSegaScreen						; if not, branch
 
 	.not_demo:
+		bra.s	SS_MainLoop
 		cmpi.b	#id_Special,(v_gamemode).w			; is game mode $10 (special stage)?
 		beq.w	SS_MainLoop							; if yes, branch
 
@@ -165,7 +159,6 @@ SS_SkipHUDScroll:
 SS_FinishLoop:
 		move.b	#$16,(v_vbla_routine).w
 		bsr.w	WaitForVBla
-		bsr.w	MoveSonicInDemo
 		move.w	(v_jpadheld_actual).w,(v_jpadheld_dup).w
 		jsr		(SpecialObjects).l
 		jsr		(BuildSprites_Objects).l

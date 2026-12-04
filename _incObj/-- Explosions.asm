@@ -34,27 +34,6 @@ obEnemy_Combo:			equ objoff_3E		; 2 bytes | number of enemies broken in a row (0
 ; ---------------------------------------------------------------------------
 
 ExplosionItem:
-		_move.l	#ExItem_Main,obAddr(a0)
-		bsr.w	FindFreeObj
-		bne.s	ExItem_Main					; branch if no free object slot is found
-
-	; RetroKoH/DeltaW Enemies Drop Rings Mod
-	if EnemiesDropRings
-		_move.l	#RingLoss,obAddr(a1)		; load ring object
-		move.w	obX(a0),obX(a1)
-		move.w	obY(a0),obY(a1)
-		move.b	#1,obRLoss_BadnikFlag(a1)	; set flag to tell the game we don't want mass spawning of rings here
-		move.w	obEnemy_Combo(a0),obEnemy_Combo(a1)
-	else
-		_move.l	#Animals,obAddr(a1)		; load animal object
-		move.w	obX(a0),obX(a1)
-		move.w	obY(a0),obY(a1)
-		move.w	obEnemy_Combo(a0),obEnemy_Combo(a1)
-	endif
-	; Enemies Drop Rings Mod End
-; ---------------------------------------------------------------------------
-
-ExItem_Main:
 		_move.l	#ExItem_Animate,obAddr(a0)
 		move.l	#Map_ExplodeItem,obMap(a0)
 		move.w	#make_art_tile(ArtTile_Explosion,0,0),obGfx(a0)

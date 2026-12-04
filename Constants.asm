@@ -71,18 +71,6 @@ id_Special:		equ ptr_GM_Special-GameModeArray	; $10
 id_Continue:	equ ptr_GM_Cont-GameModeArray		; $14
 id_Ending:		equ ptr_GM_Ending-GameModeArray		; $18
 id_Credits:		equ ptr_GM_Credits-GameModeArray	; $1C
-	
-	if NewLevelSelect
-id_MenuScreen:	equ ptr_GM_MenuScreen-GameModeArray	; $20
-	endif
-	
-	if SMSResults
-id_Results:		equ  ptr_GM_Results-GameModeArray	; $20/24
-	endif
-
-	if SaveProgressMod
-id_SRAMError:	equ ptr_GM_SRAMError-GameModeArray	; $20/24/28
-	endif
 
 ; Levels
 id_GHZ:		equ 0

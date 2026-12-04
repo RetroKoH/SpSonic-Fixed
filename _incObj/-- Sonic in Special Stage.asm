@@ -1,6 +1,38 @@
 ; ---------------------------------------------------------------------------
 ; Player Object - Sonic (special stage)
 ; ---------------------------------------------------------------------------
+; OST Constants
+obInertia:				equ $20				; 2 bytes | ground velocity
+obAutoRollFlag:			equ $2A				; 1 byte  | auto-roll (pinball mode) flag (also obSpinDashFlag)
+obInvuln:				equ $30				; 1 byte  | invulnerablity timer (blinking frames when hurt)
+obInvinc:				equ $31				; 1 byte  | invincibility stars timer
+obShoes:				equ $32				; 1 byte  | speed shoes timer
+obAnimNext:				equ $34				; 1 byte  | next animation
+obCtrlLock:				equ $35				; 1 byte  | formerly f_playerctrl (0, 1, or $81)
+obFrontAngle:			equ $36				; 1 byte  | angle on ground in front of sprite
+obRearAngle:			equ $37				; 1 byte  | angle on ground behind sprite
+obOnWheel:				equ $38				; 1 byte  | on convex wheel flag
+obStatus2nd:			equ $39				; 1 byte  | secondary status counter
+obRestartTimer:			equ $3A				; 2 bytes | level restart timer (Also obSpinDashCounter)
+obJumping:				equ $3C				; 1 byte  | jumping flag
+obLRLock:				equ $3D				; 1 byte  | flag preventing left and right input
+obPlatformAddr:			equ $3E				; 2 bytes | address of object Sonic's on top of
+
+	if (S3KDoubleJump|DropDashEnabled)
+obDoubleJumpFlag:		equ	$2E				; 1 byte  | Double jump status (0 - not triggered; 1 - triggered; 2 - post-instashield/drop dash revving; 3 - Drop Dash Cancelled)
+obDoubleJumpProp:		equ $2F				; 1 byte  | Counter for Sonic's Drop Dash (if enabled). Can also be utilized for remaining frames of flight / 2 for Tails, gliding-related for Knuckles.
+	endif
+
+	if WallJumpEnabled
+obWallJump:				equ $28				; 2 bytes | used for wall jumps
+	endif
+
+	if (SpinDashEnabled|PeeloutEnabled)
+obSpinDashFlag:			equ obAutoRollFlag	; 1 byte  | spin dash/peelout flag
+obSpinDashCounter:		equ obRestartTimer	; 2 bytes | Counter used for the Spin Dash and/or Peelout
+	endif
+; ---------------------------------------------------------------------------
+
 ; OST constants
 obSSSonic_UpDownTime:	equ objoff_30		; 1 byte  | time until UP/DOWN can be triggered again
 obSSSonic_ReverseTime:	equ objoff_31		; 1 byte  | time until Reverse can be triggered again
@@ -894,4 +926,306 @@ SpSon_ChkGlass:
 SpSon_EndChecks:
 		rts	
 ; End of function SpSon_ChkItems_Solid
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	animate	Sonic's sprites
+; ---------------------------------------------------------------------------
+
+Sonic_Animate:
+		lea		Ani_Sonic(pc),a1
+
+	.notsuper:
+		moveq	#0,d0
+		move.b	obAnim(a0),d0
+		cmp.b	obAnimNext(a0),d0		; has animation changed?
+		beq.s	.do						; if not, branch
+		move.b	d0,obAnimNext(a0)		; set to "no restart"
+		clr.w	obAniFrame(a0)			; reset animation and frame duration
+		bclr	#staPush,obStatus(a0)	; clear pushing flag -- Mercury Pushing While Walking Fix
+
+	.do:
+		add.w	d0,d0
+		adda.w	(a1,d0.w),a1			; jump to appropriate animation	script
+		move.b	(a1),d0					; get frame duration (or special $Fx flag)
+		bmi.s	.walkrunroll			; if animation is walk/run/roll/jump, branch
+		moveq	#maskFacing,d1
+		and.b	obStatus(a0),d1			; read facing bit from status
+		andi.b	#$FC,obRender(a0)
+		or.b	d1,obRender(a0)			; apply facing status to render flags
+		subq.b	#1,obTimeFrame(a0)		; subtract 1 from frame duration
+		bpl.s	.delay					; if time remains, branch
+		move.b	d0,obTimeFrame(a0)		; load frame duration
+
+	.loadframe:
+		moveq	#0,d1
+		move.b	obAniFrame(a0),d1		; load current frame number
+		move.b	1(a1,d1.w),d0			; read sprite number from script
+
+		; MarkeyJester Art Limit Extensions
+		; Animations extended from [$00 - $7F] to [$00 - $FC]
+		cmpi.b	#$FD,d0					; is it a flag from FD to FF?
+		bhs.s	.end_FF					; if so, branch to flag routines
+		; Art Limit Extensions End
+
+		move.b	d0,obFrame(a0)			; load sprite number
+		addq.b	#1,obAniFrame(a0)		; next frame number
+
+	.delay:
+		rts	
+; ===========================================================================
+
+	.end_FF:
+		addq.b	#1,d0					; is the end flag = $FF	?
+		bne.s	.end_FE					; if not, branch
+		clr.b	obAniFrame(a0)			; restart the animation
+		move.b	1(a1),obFrame(a0)		; read and load sprite number
+		addq.b	#1,obAniFrame(a0)		; next frame number
+		rts
+; ===========================================================================
+
+	.end_FE:
+		addq.b	#1,d0					; is the end flag = $FE	?
+		bne.s	.end_FD					; if not, branch
+		move.b	2(a1,d1.w),d0			; read the next	byte in	the script
+		sub.b	d0,obAniFrame(a0)		; jump back d0 bytes in the script
+		sub.b	d0,d1
+		move.b	1(a1,d1.w),obFrame(a0)	; read and load sprite number
+		addq.b	#1,obAniFrame(a0)		; next frame number
+		rts
+; ===========================================================================
+
+	.end_FD:
+		addq.b	#1,d0					; is the end flag = $FD	?
+		bne.s	.end					; if not, branch
+		move.b	2(a1,d1.w),obAnim(a0)	; read next byte, run that animation
+
+	.end:
+		rts	
+; ===========================================================================
+
+	.walkrunroll:
+		subq.b	#1,obTimeFrame(a0)		; subtract 1 from frame duration
+		bpl.s	.delay					; if time remains, branch
+		addq.b	#1,d0					; is animation walking/running?
+		bne.w	.rolljump				; if not, branch
+		moveq	#0,d1
+		move.b	obAngle(a0),d0			; get Sonic's angle
+
+ 	; Mercury Better handling of angles
+		bmi.s	.ble
+		beq.s	.ble
+		subq.b	#1,d0
+
+	.ble:
+	; Better handling of angles end
+
+		moveq	#maskFacing,d2
+		and.b	obStatus(a0),d2			; is Sonic mirrored horizontally?
+		bne.s	.flip					; if yes, branch
+		not.b	d0						; reverse angle
+
+	.flip:
+		addi.b	#$10,d0					; add $10 to angle
+		bpl.s	.noinvert				; if angle is $0-$7F, branch
+		moveq	#3,d1
+
+	.noinvert:
+		andi.b	#$FC,obRender(a0)
+		eor.b	d1,d2
+		or.b	d2,obRender(a0)
+		btst	#staPush,obStatus(a0)	; is Sonic pushing something?
+		bne.w	.push					; if yes, branch
+		lsr.b	#4,d0					; divide angle by $10
+		andi.b	#6,d0					; angle	must be	0, 2, 4	or 6
+		move.w	obInertia(a0),d2		; get Sonic's speed
+		bpl.s	.nomodspeed
+		neg.w	d2						; modulus speed
+
+	.nomodspeed:
+		lea		SonAni_Run(pc),a1		; use running animation
+		cmpi.w	#$600,d2				; is Sonic at running speed?
+		bhs.s	.running				; if yes, branch
+		lea		SonAni_Walk(pc),a1		; use walking animation
+
+; Get correct walking frame.
+	;	move.b	d0,d1
+	;	lsr.b	#1,d1
+	;	add.b	d1,d0					; Angle 0 = 0; Angle 2 = 3 (+6 frames); Angle 4 = 6 (+12 frames); Angle 6 = 9 (+18 frames).
+	.walking:
+		; Sonic 2 method for 8 frames
+		add.b	d0,d0					; Angle 0 = 0; Angle 2 = 4 (+8 frames); Angle 4 = 8 (+16 frames); Angle 6 = 12 (+24 frames).
+
+	.running:
+		add.b	d0,d0					; Angle 0 = 0; Angle 2 = +4 frames; Angle 4 = (+8 frames); Angle 6 = (+12 frames).
+		move.b	d0,d3
+		neg.w	d2
+		addi.w	#$800,d2
+		bpl.s	.belowmax
+		moveq	#0,d2					; max animation speed
+
+	.belowmax:
+		lsr.w	#8,d2
+		move.b	d2,obTimeFrame(a0)		; modify frame duration
+		bsr.w	.loadframe
+		add.b	d3,obFrame(a0)			; modify frame number
+		rts
+; ===========================================================================
+
+	.rolljump:
+		addq.b	#1,d0					; is animation rolling/jumping?
+		bne.s	.push					; if not, branch
+		move.w	obInertia(a0),d2		; get Sonic's speed
+		bpl.s	.nomodspeed2
+		neg.w	d2
+
+	.nomodspeed2:
+		lea		SonAni_Roll2(pc),a1		; use fast animation
+		cmpi.w	#$600,d2				; is Sonic moving fast?
+		bhs.s	.rolling				; if yes, branch
+		lea		SonAni_Roll(pc),a1		; use slower animation
+
+	.rolling:
+		neg.w	d2
+		addi.w	#$400,d2
+		bpl.s	.belowmax2
+		moveq	#0,d2
+
+	.belowmax2:
+		lsr.w	#8,d2
+		move.b	d2,obTimeFrame(a0)		; modify frame duration
+		moveq	#maskFacing,d1
+		and.b	obStatus(a0),d1			; read facing bit from status
+		andi.b	#$FC,obRender(a0)
+		or.b	d1,obRender(a0)			; apply facing status to render flags
+		bra.w	.loadframe
+; ===========================================================================
+
+	.push:
+		subq.b	#1,obTimeFrame(a0)		; subtract 1 from frame duration
+		bpl.w	.delay					; if time remains, branch
+		move.w	obInertia(a0),d2		; get Sonic's speed
+		bmi.s	.negspeed
+		neg.w	d2
+
+	.negspeed:
+		addi.w	#$800,d2
+		bpl.s	.belowmax3	
+		moveq	#0,d2
+
+	.belowmax3:
+		lsr.w	#6,d2
+		move.b	d2,obTimeFrame(a0)		; modify frame duration
+		lea		SonAni_Push(pc),a1
+		moveq	#maskFacing,d1
+		and.b	obStatus(a0),d1			; read facing bit from status
+		andi.b	#$FC,obRender(a0)
+		or.b	d1,obRender(a0)			; apply facing status to render flags
+		bra.w	.loadframe				; run animation
+; End of function Sonic_Animate
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Animation Scripts
+; ---------------------------------------------------------------------------
+
+		include	"_anim/Sonic.asm"
+
+; ---------------------------------------------------------------------------
+; Subroutine to load Sonic's graphics to RAM (Mercury Use DMA Queue)
+; ---------------------------------------------------------------------------
+
+Sonic_LoadGfx:
+		moveq	#0,d0
+		move.b	obFrame(a0),d0			; load Sonic's current frame number
+		cmp.b	(v_sonframenum).w,d0	; has frame changed?
+		beq.s	.nochange				; if not, branch and exit
+
+		move.b	d0,(v_sonframenum).w	; update frame number for next check
+		lea		SonicDynPLC(pc),a2		; a2 = PLC script
+		add.w	d0,d0					; multiply current frame number by 2
+		adda.w	(a2,d0.w),a2			; a2 = corresponding PLC
+		moveq	#0,d5
+		move.w	(a2)+,d5				; read "number of PLC entries" value -- S3K Changed from .b to .w
+		bmi.s	.nochange				; if there are no entries, branch and exit
+		move.w	#ArtTile_Sonic*tile_size,d4	; load Sonic's VRAM location
+
+	.readentry:
+		moveq	#0,d1
+		move.w	(a2)+,d1				; d1 = (number of tiles to load - 1)*$10; aka "tile count"	; S3K Changed from .b to .w
+		move.w	d1,d3
+		lsl.w	#4,d3					; d3 = (tile count-1)*$10
+		andi.w	#$F0,d3
+		addi.w	#$10,d3					; get actual tile count*$10				-- DMATransfer Length
+		lsr.w	#4,d1					; clear the counter to remove tile count from the far left nybble
+		lsl.l	#5,d1					; changed to .l (allows for more than $FFFF bytes)
+		add.l	#Art_Sonic,d1			; d1 = (Sonic's art file + tile offset) -- DMATransfer Source
+		move.w	d4,d2					; d2 = Sonic's VRAM location			-- DMATransfer Destination
+		add.w	d3,d4
+		add.w	d3,d4					; d4 = Sonic's VRAM loc + (tile count * 2)
+		jsr		(QueueDMATransfer).w
+		dbf		d5,.readentry			; repeat for number of entries
+
+	.nochange:
+		rts
+; End of function Sonic_LoadGfx
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	kill Sonic
+;
+; input:
+;	a0 = address of OST of Sonic
+;	a2 = address of OST of object killing Sonic ($0000 if terrain)
+;
+; output:
+;	d0 = -1 (for ReactToItem)
+; ---------------------------------------------------------------------------
+
+KillSonic:
+	if HUDInSpecialStage	; Mercury Time Limit In Special Stage
+		tst.w	(v_debuguse).w					; is debug mode	active?
+		bne.w	.dontdie						; if yes, branch
+
+		; test if it's Special Stage Sonic that's trying to die (d1 = obAddr)?
+		cmp_addr	#SonicSpecial,obAddr(a0),d1
+		bne.s	.normal							; if not, branch
+		
+		move.b	#4,obRoutine(a0)				; change Sonic to Special Stage dying routine
+		
+		;move.w	obY(a0),$38(a0)					; unused???
+		
+		bset	#staAir,obStatus(a0)
+		move.b	#aniID_Shrink,obAnim(a0)
+		bset	#gfxPriority,obGfx(a0)
+		move.w	#sfx_Death,d0					; play normal death sound
+		jsr		(QueueSound2).w
+		moveq	#-1,d0
+		rts	
+
+	.normal:
+	else
+		tst.w	(v_debuguse).w					; is debug mode	active?
+		bne.s	.dontdie						; if yes, branch
+	endif	; Time Limit In Special Stage End
+
+	if CoolBonusEnabled
+		clr.b	(v_hitscount).w					; clear cool bonus hit counter
+	endif
+
+		bclr	#sta2ndInvinc,obStatus2nd(a0)	; remove invincibility
+		move.b	#6,obRoutine(a0)				; run death routine
+		bset	#staAir,obStatus(a0)
+		move.w	#-$700,obVelY(a0)				; move Sonic up
+		clr.w	obVelX(a0)
+		clr.w	obInertia(a0)
+		move.b	#aniID_Death,obAnim(a0)
+		bset	#gfxPriority,obGfx(a0)
+		move.w	#sfx_Death,d0					; default hurt/death sound
+		jsr		(QueueSound2).w					; play sound
+
+	.dontdie:
+		moveq	#-1,d0
+		rts	
+; End of function KillSonic
 ; ===========================================================================
