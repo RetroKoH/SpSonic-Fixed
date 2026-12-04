@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<ObjDef xmlns="http://www.sonicretro.org" Name="Harpoon" Image="vertical" RememberState="true">
+  <Images>
+    <ImageFromMappings id="horizontal">
+      <ArtFile filename="../artnem/LZ Harpoon.nem"/>
+      <MapFile type="ASM" filename="../_maps/Harpoon.asm" frame="0" startpal="0"/>
+    </ImageFromMappings>
+    <ImageFromMappings id="vertical">
+      <ArtFile filename="../artnem/LZ Harpoon.nem"/>
+      <MapFile type="ASM" filename="../_maps/Harpoon.asm" frame="3" startpal="0"/>
+    </ImageFromMappings>
+  </Images>
+  <Subtypes>
+    <Subtype id="00" name="Horizontal (0.5)" image="horizontal"/>
+    <Subtype id="02" name="Vertical (0.5)" image="vertical"/>
+    <Subtype id="10" name="Horizontal (1.0)" image="horizontal"/>
+    <Subtype id="12" name="Vertical (1.0)" image="vertical"/>
+    <Subtype id="20" name="Horizontal (1.5)" image="horizontal"/>
+    <Subtype id="22" name="Vertical (1.5)" image="vertical"/>
+    <Subtype id="30" name="Horizontal (2.0)" image="horizontal"/>
+    <Subtype id="32" name="Vertical (2.0)" image="vertical"/>
+    <Subtype id="80" name="Horizontal (Sync)" image="horizontal"/>
+    <Subtype id="82" name="Vertical (Sync)" image="vertical"/>
+  </Subtypes>
+  <Properties>
+    <BitsProperty name="Direction" type="Direction" startbit="1" length="1" />
+	<BitsProperty name="Synchronized" type="Synchronized" startbit="7" length="1" />
+    <BitsProperty name="Speed" type="Speed" startbit="4" length="3" />
+  </Properties>
+  <Enums>
+    <Enum name="Direction">
+      <EnumMember name="Horizontal" />
+      <EnumMember name="Vertical" />
+    </Enum>
+    <Enum name="Synchronized">
+      <EnumMember name="No" />
+      <EnumMember name="Yes" />
+    </Enum>
+    <Enum name="Speed">
+      <EnumMember name="0.5 s" />
+      <EnumMember name="1.0 s" />
+      <EnumMember name="1.5 s" />
+      <EnumMember name="2.0 s" />
+    </Enum>
+  </Enums>
+</ObjDef>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjDef xmlns="http://www.sonicretro.org" Name="Spring" Image="redvert">
+  <Images>
+    <ImageFromMappings id="redvert">
+      <ArtFile filename="../artnem/Spring Horizontal.nem" />
+      <MapFile type="ASM" filename="../_maps/Springs.asm" frame="0" startpal="0" />
+    </ImageFromMappings>
+    <ImageFromMappings id="yelvert">
+      <ArtFile filename="../artnem/Spring Horizontal.nem" />
+      <MapFile type="ASM" filename="../_maps/Springs.asm" frame="0" startpal="1" />
+    </ImageFromMappings>
+    <ImageFromMappings id="redhorz">
+      <ArtFile filename="../artnem/Spring Vertical.nem" />
+      <MapFile type="ASM" filename="../_maps/Springs.asm" frame="3" startpal="0" />
+    </ImageFromMappings>
+    <ImageFromMappings id="yelhorz">
+      <ArtFile filename="../artnem/Spring Vertical.nem" />
+      <MapFile type="ASM" filename="../_maps/Springs.asm" frame="3" startpal="1" />
+    </ImageFromMappings>
+  </Images>
+  <Subtypes>
+    <Subtype id="00" name="Red Vertical" image="redvert" />
+    <Subtype id="02" name="Yellow Vertical" image="yelvert" />
+    <Subtype id="10" name="Red Horizontal" image="redhorz" />
+    <Subtype id="12" name="Yellow Horizontal" image="yelhorz" />
+  </Subtypes>
+  <Properties>
+    <BitsProperty name="Axis" type="SpringAxis" startbit="4" length="1" />
+    <BitsProperty name="Color" type="SpringColor" startbit="1" length="1" />
+  </Properties>
+  <Enums>
+    <Enum name="SpringAxis">
+      <EnumMember name="Vertical" />
+      <EnumMember name="Horizontal" />
+    </Enum>
+    <Enum name="SpringColor">
+      <EnumMember name="Red" />
+      <EnumMember name="Yellow" />
+    </Enum>
+  </Enums>
+  <Display>
+    <DisplayOption>
+      <Condition property="Axis" value="Vertical" />
+      <Condition property="Color" value="Red" />
+      <ImageRef image="redvert" />
+    </DisplayOption>
+    <DisplayOption>
+      <Condition property="Axis" value="Vertical" />
+      <Condition property="Color" value="Yellow" />
+      <ImageRef image="yelvert" />
+    </DisplayOption>
+    <DisplayOption>
+      <Condition property="Axis" value="Horizontal" />
+      <Condition property="Color" value="Red" />
+      <ImageRef image="redhorz" />
+    </DisplayOption>
+    <DisplayOption>
+      <Condition property="Axis" value="Horizontal" />
+      <Condition property="Color" value="Yellow" />
+      <ImageRef image="yelhorz" />
+    </DisplayOption>
+  </Display>
+</ObjDef>

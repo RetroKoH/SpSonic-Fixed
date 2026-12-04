@@ -1,0 +1,6475 @@
+;  =========================================================================
+; |                            Sonic 1: Fixed                               |
+; |       Updated Sonic the Hedgehog Disassembly for Sega Mega Drive        |
+;  =========================================================================
+;
+; Updated disassembly for AS by Clownacy and MarkeyJester
+; Mods by RetroKoH, DeltaW, Hitaxas, Redhotsonic, and Mercury
+; Additional Changes by RobiWanKenobi, Malachi, TomatoWave_0, et al.
+; Additional Credits listed in README.md
+; ---------------------------------------------------------------------------
+; NOTE:
+; Set your editor's tab width to 4 characters wide for viewing this file.
+; s1disasm uses a tab width of 8 characters wide. I chose 4.
+;
+; ===========================================================================
+
+
+
+zeroOffsetOptimization = 1	; if 1, makes a handful of zero-offset instructions smaller
+
+ZoneCount	  = 6	; discrete zones are: GHZ, MZ, SYZ, LZ, SLZ, and SBZ
+;	| Used for the "zonewarning" macro. Do not change, unless more zones get added.
+
+	include "Mods.asm"					; S1Fixed Mod Variables (Sorted by Context)
+
+	cpu 68000
+	include "MacroSetup.asm"
+	include	"Constants.asm"
+	include "s1.sounddriver.ram.asm"	; Stock Driver Variables
+	include	"Variables.asm"
+	include	"Macros.asm"
+	include	"Debugger.asm"
+
+; ===========================================================================
+
+StartOfRom:
+Vectors:
+		dc.l v_systemstack&$FFFFFF	; Initial stack pointer value
+		dc.l EntryPoint			; Start of program
+		dc.l BusError			; Bus error
+		dc.l AddressError		; Address error (4)
+		dc.l IllegalInstr		; Illegal instruction
+		dc.l ZeroDivide			; Division by zero
+		dc.l ChkInstr			; CHK exception
+		dc.l TrapvInstr			; TRAPV exception (8)
+		dc.l PrivilegeViol		; Privilege violation
+		dc.l Trace				; TRACE exception
+		dc.l Line1010Emu		; Line-A emulator
+		dc.l Line1111Emu		; Line-F emulator (12)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved) (16)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved) (20)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved)
+		dc.l ErrorExcept		; Unused (reserved) (24)
+		dc.l ErrorExcept		; Spurious exception
+		dc.l ErrorTrap			; IRQ level 1
+		dc.l ErrorTrap			; IRQ level 2
+		dc.l ErrorTrap			; IRQ level 3 (28)
+		dc.l HBlank				; IRQ level 4 (horizontal retrace interrupt)
+		dc.l ErrorTrap			; IRQ level 5
+		dc.l VBlank				; IRQ level 6 (vertical retrace interrupt)
+		dc.l ErrorTrap			; IRQ level 7 (32)
+		dc.l ErrorTrap			; TRAP #00 exception
+		dc.l ErrorTrap			; TRAP #01 exception
+		dc.l ErrorTrap			; TRAP #02 exception
+		dc.l ErrorTrap			; TRAP #03 exception (36)
+		dc.l ErrorTrap			; TRAP #04 exception
+		dc.l ErrorTrap			; TRAP #05 exception
+		dc.l ErrorTrap			; TRAP #06 exception
+		dc.l ErrorTrap			; TRAP #07 exception (40)
+		dc.l ErrorTrap			; TRAP #08 exception
+		dc.l ErrorTrap			; TRAP #09 exception
+		dc.l ErrorTrap			; TRAP #10 exception
+		dc.l ErrorTrap			; TRAP #11 exception (44)
+		dc.l ErrorTrap			; TRAP #12 exception
+		dc.l ErrorTrap			; TRAP #13 exception
+		dc.l ErrorTrap			; TRAP #14 exception
+		dc.l ErrorTrap			; TRAP #15 exception (48)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+		dc.l ErrorTrap			; Unused (reserved)
+
+		dc.b "SEGA MEGA DRIVE "	; Hardware system ID (Console name)
+		dc.b "(C)SEGA 1991.APR"	; Copyright holder and release date (generally year)
+		dc.b "SONIC THE               HEDGEHOG                "		; Domestic name
+		dc.b "SONIC THE               HEDGEHOG                "		; International name
+		dc.b "GM 00004049-01"	; Serial/version number (Rev non-0)
+
+Checksum:
+		dc.w $7469				; Hardcoded to make it easier to check for ROM correctness
+		dc.b "J               "	; I/O support
+		dc.l StartOfRom			; Start address of ROM
+RomEndLoc:
+		dc.l EndOfRom-1		; End address of ROM
+		dc.l $FF0000		; Start address of RAM
+		dc.l $FFFFFF		; End address of RAM
+		if EnableSRAM=1
+		dc.b $52, $41, $A0+(BackupSRAM<<6)+(AddressSRAM<<3), $20 ; SRAM support
+		dc.l $00200000		; SRAM start ($200001)
+		dc.l $002001FF		; SRAM end ($20xxxx)
+		else
+		dc.l $20202020
+		dc.l $20202020		; SRAM start ($200001)
+		dc.l $20202020		; SRAM end ($20xxxx)
+		endif
+		dc.b "                                                    " ; Notes (unused, anything can be put in this space, but it has to be 52 bytes.)
+		dc.b "JUE             " ; Region (Country code)
+EndOfHeader:
+
+; ===========================================================================
+; Crash/Freeze the 68000. Unlike Sonic 2, Sonic 1 uses the 68000 for playing music, so it stops too
+
+ErrorTrap:
+		nop	
+		nop	
+		bra.s	ErrorTrap
+; ===========================================================================
+
+EntryPoint:
+		tst.l	(z80_port_1_control).l ; test port A & B control registers
+		bne.s	PortA_Ok
+		tst.w	(z80_expansion_control).l ; test port C control register
+
+PortA_Ok:
+		bne.s	SkipSetup ; Skip the VDP and Z80 setup code if port A, B or C is ok...?
+		lea		SetupValues(pc),a5	; Load setup values array address.
+		movem.w	(a5)+,d5-d7
+		movem.l	(a5)+,a0-a4
+		move.b	-$10FF(a1),d0	; get hardware version (from $A10001)
+		andi.b	#$F,d0
+		beq.s	SkipSecurity	; If the console has no TMSS, skip the security stuff.
+		move.l	#'SEGA',$2F00(a1) ; move "SEGA" to TMSS register ($A14000)
+
+SkipSecurity:
+		move.w	(a4),d0	; clear write-pending flag in VDP to prevent issues if the 68k has been reset in the middle of writing a command long word to the VDP.
+		moveq	#0,d0	; clear d0
+		movea.l	d0,a6	; clear a6
+		move.l	a6,usp	; set usp to $0
+
+		moveq	#$17,d1
+VDPInitLoop:
+		move.b	(a5)+,d5	; add $8000 to value
+		move.w	d5,(a4)		; move value to	VDP register
+		add.w	d7,d5		; next register
+		dbf	d1,VDPInitLoop
+		
+		move.l	(a5)+,(a4)
+		move.w	d0,(a3)		; clear	the VRAM
+		move.w	d7,(a1)		; stop the Z80
+		move.w	d7,(a2)		; reset	the Z80
+
+WaitForZ80:
+		btst	d0,(a1)		; has the Z80 stopped?
+		bne.s	WaitForZ80	; if not, branch
+
+		moveq	#$25,d2
+Z80InitLoop:
+		move.b	(a5)+,(a0)+
+		dbf	d2,Z80InitLoop
+		
+		move.w	d0,(a2)
+		move.w	d0,(a1)		; start	the Z80
+		move.w	d7,(a2)		; reset	the Z80
+
+ClrRAMLoop:
+		move.l	d0,-(a6)	; clear 4 bytes of RAM
+		dbf	d6,ClrRAMLoop	; repeat until the entire RAM is clear
+		move.l	(a5)+,(a4)	; set VDP display mode and increment mode
+		move.l	(a5)+,(a4)	; set VDP to CRAM write
+
+		moveq	#$1F,d3	; set repeat times
+ClrCRAMLoop:
+		move.l	d0,(a3)	; clear 2 palettes
+		dbf	d3,ClrCRAMLoop	; repeat until the entire CRAM is clear
+		move.l	(a5)+,(a4)	; set VDP to VSRAM write
+
+		moveq	#$13,d4
+ClrVSRAMLoop:
+		move.l	d0,(a3)	; clear 4 bytes of VSRAM.
+		dbf	d4,ClrVSRAMLoop	; repeat until the entire VSRAM is clear
+		moveq	#3,d5
+
+PSGInitLoop:
+		move.b	(a5)+,$11(a3)	; reset	the PSG
+		dbf	d5,PSGInitLoop	; repeat for other channels
+		move.w	d0,(a2)
+		movem.l	(a6),d0-a6	; clear all registers
+		disable_ints
+
+SkipSetup:
+		bra.s	GameProgram	; begin game
+
+; ===========================================================================
+SetupValues:	dc.w $8000		; VDP register start number
+		dc.w $3FFF		; size of RAM/4
+		dc.w $100		; VDP register diff
+
+		dc.l z80_ram		; start	of Z80 RAM
+		dc.l z80_bus_request	; Z80 bus request
+		dc.l z80_reset		; Z80 reset
+		dc.l vdp_data_port	; VDP data
+		dc.l vdp_control_port	; VDP control
+
+		dc.b 4			; VDP $80 - 8-colour mode
+		dc.b $14		; VDP $81 - Megadrive mode, DMA enable
+		dc.b ($C000>>10)	; VDP $82 - foreground nametable address
+		dc.b ($F000>>10)	; VDP $83 - window nametable address
+		dc.b ($E000>>13)	; VDP $84 - background nametable address
+		dc.b ($D800>>9)		; VDP $85 - sprite table address
+		dc.b 0			; VDP $86 - unused
+		dc.b 0			; VDP $87 - background colour
+		dc.b 0			; VDP $88 - unused
+		dc.b 0			; VDP $89 - unused
+		dc.b 255		; VDP $8A - HBlank register
+		dc.b 0			; VDP $8B - full screen scroll
+		dc.b $81		; VDP $8C - 40 cell display
+		dc.b ($DC00>>10)	; VDP $8D - hscroll table address
+		dc.b 0			; VDP $8E - unused
+		dc.b 1			; VDP $8F - VDP increment
+		dc.b 1			; VDP $90 - 64 cell hscroll size
+		dc.b 0			; VDP $91 - window h position
+		dc.b 0			; VDP $92 - window v position
+		dc.w $FFFF		; VDP $93/94 - DMA length
+		dc.w 0			; VDP $95/96 - DMA source
+		dc.b $80		; VDP $97 - DMA fill VRAM
+		dc.l $40000080		; VRAM address 0
+
+	; Z80 instructions (not the sound driver; that gets loaded later)
+    if (*)+$26 < $10000
+    save
+    CPU Z80 ; start assembling Z80 code
+    phase 0 ; pretend we're at address 0
+	xor	a	; clear a to 0
+	ld	bc,((z80_ram_end-z80_ram)-zStartupCodeEndLoc)-1 ; prepare to loop this many times
+	ld	de,zStartupCodeEndLoc+1	; initial destination address
+	ld	hl,zStartupCodeEndLoc	; initial source address
+	ld	sp,hl	; set the address the stack starts at
+	ld	(hl),a	; set first byte of the stack to 0
+	ldir		; loop to fill the stack (entire remaining available Z80 RAM) with 0
+	pop	ix	; clear ix
+	pop	iy	; clear iy
+	ld	i,a	; clear i
+	ld	r,a	; clear r
+	pop	de	; clear de
+	pop	hl	; clear hl
+	pop	af	; clear af
+	ex	af,af'	; swap af with af'
+	exx		; swap bc/de/hl with their shadow registers too
+	pop	bc	; clear bc
+	pop	de	; clear de
+	pop	hl	; clear hl
+	pop	af	; clear af
+	ld	sp,hl	; clear sp
+	di		; clear iff1 (for interrupt handler)
+	im	1	; interrupt handling mode = 1
+	ld	(hl),0E9h ; replace the first instruction with a jump to itself
+	jp	(hl)	  ; jump to the first instruction (to stay there forever)
+zStartupCodeEndLoc:
+    dephase ; stop pretending
+	restore
+    padding off ; unfortunately our flags got reset so we have to set them again...
+    else ; due to an address range limitation I could work around but don't think is worth doing so:
+	message "Warning: using pre-assembled Z80 startup code."
+	dc.w $AF01,$D91F,$1127,$0021,$2600,$F977,$EDB0,$DDE1,$FDE1,$ED47,$ED4F,$D1E1,$F108,$D9C1,$D1E1,$F1F9,$F3ED,$5636,$E9E9
+    endif
+
+		dc.w $8104		; VDP display mode
+		dc.w $8F02		; VDP increment
+		dc.l $C0000000		; CRAM write mode
+		dc.l $40000010		; VSRAM address 0
+
+		dc.b $9F, $BF, $DF, $FF	; values for PSG channel volumes
+; ===========================================================================
+
+GameProgram:
+		tst.w	(vdp_control_port).l
+		btst	#6,(z80_expansion_control+1).l
+		beq.s	CheckSumCheck
+		cmpi.l	#'init',(v_init).w ; has checksum routine already run?
+		beq.w	GameInit	; if yes, branch
+
+CheckSumCheck: ; FASTER CHECKSUM CHECK BY MARKEYJESTER
+		movea.w	#$0200,a0				; prepare start address
+		move.l	(RomEndLoc).w,d7		; load size
+		sub.l	a0,d7					; minus start address
+		move.b	d7,d5					; copy end nybble
+		andi.w	#$000F,d5				; get only the remaining nybble
+		lsr.l	#$04,d7					; divide the size by 20
+		move.w	d7,d6					; load lower word size
+		swap	d7						; get upper word size
+		moveq	#$00,d0					; clear d0
+
+CS_MainBlock:
+		add.w	(a0)+,d0				; modular checksum (8 words)
+		add.w	(a0)+,d0				; ''
+		add.w	(a0)+,d0				; ''
+		add.w	(a0)+,d0				; ''
+		add.w	(a0)+,d0				; ''
+		add.w	(a0)+,d0				; ''
+		add.w	(a0)+,d0				; ''
+		add.w	(a0)+,d0				; ''
+		dbf		d6,CS_MainBlock			; repeat until all main block sections are done
+		dbf		d7,CS_MainBlock			; ''
+		subq.w	#$01,d5					; decrease remaining nybble for dbf
+		bpl.s	CS_Finish				; if there is no remaining nybble, branch
+
+CS_Remains:
+		add.w	(a0)+,d0				; add remaining words
+		dbf		d5,CS_Remains			; repeat until the remaining words are done
+
+CS_Finish:
+;		cmp.w	(Checksum).w,d0			; does the checksum match?
+;		bne.w	CheckSumError			; if not, branch
+
+CheckSumOk:
+		lea		(v_crossresetram).w,a6
+		moveq	#0,d7
+		move.w	#(v_ram_end-v_crossresetram)/4-1,d6
+.clearRAM:
+		move.l	d7,(a6)+
+		dbf	d6,.clearRAM	; clear RAM ($FE00-$FFFF)
+
+		move.b	(z80_version).l,d0
+		andi.b	#$C0,d0
+		move.b	d0,(v_megadrive).w ; get region setting
+		move.l	#'init',(v_init).w ; set flag so checksum won't run again
+
+GameInit:
+		lea	(v_ram_start&$FFFFFF).l,a6
+		moveq	#0,d7
+		move.w	#(v_crossresetram-v_ram_start)/4-1,d6
+.clearRAM:
+		move.l	d7,(a6)+
+		dbf	d6,.clearRAM					; clear RAM ($0000-$FDFF)
+
+		jsr 	(InitDMAQueue).l			; Flamewing Ultra DMA Queue
+		bsr.w	VDPSetupGame
+		bsr.w	DACDriverLoad
+		bsr.w	JoypadInit
+		move.b	#id_Sega,(v_gamemode).w		; set Game Mode to Sega Screen
+
+	if SaveProgressMod=1
+InitSRAM:
+		clr.b	(v_sram_errorcode).w		; Clear the SRAM error code
+		gotoSRAM							; Enable SRAM writing
+	if AddressSRAM=3
+		; no need to change this by yourself anymore -- Starleaf
+		lea 	($200001).l,a0				; Load SRAM memory into a0
+	else
+		lea		($200000).l,a0				; Load SRAM memory into a0
+	endif
+
+		; Check for SRAM signature
+		movep.l 0(a0),d0					; Get the existing string at the start of SRAM
+		move.l  #"SRAM",d1					; Load "SRAM" signature
+		cmp.l   d0,d1						; Compare with existing data
+		beq.s   .skip						; If it matches, skip initialization
+
+		; Write and verify "SRAM" signature
+		movep.l d1,0(a0)					; Write string "SRAM"
+		movep.l 0(a0),d0					; Read back for verification
+		cmp.l   d0,d1						; Compare written value
+		bne.s   .errorHandler				; Branch if verification failed
+
+	.skip:
+		; Here is where you initialize values like lives or level.
+		; If you're using word or long values, you can only use every other byte.
+		; Example - 8(a0) => $A(a0)
+		lea		8(a0),a0					; Base of usable SRAM
+
+		; Check for save data initialization
+		cmpi.b	#1,sram_init(a0)			; Check initialization flag
+		bne.s	.newData					; If not initialized, branch to set up
+		bra.s	.stopsram					; If save data exists, skip initialization
+
+	.errorHandler:
+		move.b	#1,(v_sram_errorcode).w		; Set error code
+
+	.newData:
+		moveq	#0,d0						; Clear default values
+		move.b	#1,sram_init(a0)			; Mark SRAM initialized
+		movep.w	d0,sram_zone(a0)			; clear saved zone and act
+		movep.l	d0,sram_score(a0)			; clear saved score
+		move.b	d0,sram_lastspecial(a0)		; clear saved special stage number
+		movep.w	d0,sram_emeralds(a0)		; clear saved emerald count and bitfield
+		move.b	d0,sram_continues(a0)		; clear saved continues
+		move.b	#3,sram_lives(a0)			; reset saved lives count
+		move.l	#5000,d0
+		movep.l	d0,sram_scorelife(a0)		; reset saved extra life target score
+;		bra.s	.finishsram
+
+	.stopsram:
+		; **load data such as options/settings here**
+
+;	.finishsram:
+        gotoROM								; Disable SRAM writing
+;		bra.s	MainGameLoop				; Continue to main loop
+	endif
+
+MainGameLoop:
+		moveq	#0,d0						; clear d0 before using it w/ the new Game Mode system to avoid bugs
+		move.b	(v_gamemode).w,d0			; load Game Mode
+	if (NewLevelSelect|SaveProgressMod)
+		cmpi.b	#$24,d0						; limit Game Mode value to $24 max
+		ble.s	.dontcap
+		clr.b	d0
+	.dontcap:
+	else
+		andi.w	#$1C,d0						; limit Game Mode value to $1C max
+	endif
+		movea.l	GameModeArray(pc,d0.w),a0	; load location of game mode to a0
+		jsr		(a0)						; jump to apt location in ROM -- RetroKoH S3K Game Mode Array
+		bra.s	MainGameLoop				; loop indefinitely
+; ===========================================================================
+; ---------------------------------------------------------------------------
+; Main game mode array -- RetroKoH S3K Game Mode Array
+; ---------------------------------------------------------------------------
+
+GameModeArray:
+
+ptr_GM_Sega:		dc.l	GM_Sega			; Sega Screen ($00)
+ptr_GM_Title:		dc.l	GM_Title		; Title	Screen ($04)
+ptr_GM_Demo:		dc.l	GM_Level		; Demo Mode ($08)
+ptr_GM_Level:		dc.l	GM_Level		; Normal Level ($0C)
+ptr_GM_Special:		dc.l	GM_Special		; Special Stage	($10)
+ptr_GM_Cont:		dc.l	GM_Continue		; Continue Screen ($14)
+ptr_GM_Ending:		dc.l	GM_Ending		; End of game sequence ($18)
+ptr_GM_Credits:		dc.l	GM_Credits		; Credits ($1C)
+
+	if NewLevelSelect
+ptr_GM_MenuScreen:	dc.l	GM_MenuScreen	; NEW Sonic 2 style Level Select ($20)
+	endif
+	
+	if SMSResults
+ptr_GM_Results:		dc.l	GM_Results		; NEW S1 8-bit style Results Screen ($20/$24)
+	endif
+
+	if SaveProgressMod
+ptr_GM_SRAMError:	dc.l	GM_SRAMError	; SRAM Error Screen ($20/$24/$28)
+	endif
+; ===========================================================================
+
+CheckSumError:
+		bsr.w	VDPSetupGame
+		move.l	#$C0000000,(vdp_control_port).l ; set VDP to CRAM write
+		moveq	#$3F,d7
+
+.fillred:
+		move.w	#cRed,(vdp_data_port).l ; fill palette with red
+		dbf	d7,.fillred	; repeat $3F more times
+
+.endlessloop:
+		bra.s	.endlessloop
+; ===========================================================================
+
+; Soulless Sentinel Level Select ASCII Mod
+Art_Text:		binclude	"artunc/Menu Text.unc" ; text used in level select and debug mode
+Art_Text_End:	even
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Vertical interrupt
+; ---------------------------------------------------------------------------
+
+VBlank:
+		movem.l	d0-a6,-(sp)							; save all registers to stack
+		tst.b	(v_vbla_routine).w					; is routine number 00?
+		beq.s	VBlank_Lag							; if yes, branch
+		move.w	(vdp_control_port).l,d0
+		move.l	#$40000010,(vdp_control_port).l		; set write destination to VSRAM address 0
+		move.l	(v_scrposy_vdp).w,(vdp_data_port).l	; send screen y-axis pos. to VSRAM
+		btst	#6,(v_megadrive).w					; is Mega Drive PAL?
+		beq.s	.notPAL								; if not, branch
+
+		move.w	#$700,d0
+.waitPAL:
+		dbf		d0,.waitPAL							; wait here in a loop doing nothing for a while...
+
+.notPAL:
+		move.b	(v_vbla_routine).w,d0				; get routine number
+		move.b	#0,(v_vbla_routine).w				; reset to 00
+		move.w	#1,(f_hbla_pal).w					; set flag to let HBlank know a frame has finished
+		andi.w	#$3E,d0
+		move.w	VBla_Index(pc,d0.w),d0
+		jsr		VBla_Index(pc,d0.w)					; go to relevant VBlank subroutine
+
+VBla_Music:
+		jsr		(UpdateMusic).l
+
+VBla_Exit:
+		addq.l	#1,(v_vbla_count).w					; increment frame counter
+		movem.l	(sp)+,d0-a6							; restore all registers from stack
+		rte											; end of VBlank
+; ===========================================================================
+VBla_Index:		offsetTable
+		offsetTableEntry.w	VBlank_Lag				; $00
+		offsetTableEntry.w	VBlank_Sega				; $02
+		offsetTableEntry.w	VBlank_Title			; $04
+		offsetTableEntry.w	VBlank_Unused			; $06
+		offsetTableEntry.w	VBlank_Level			; $08
+		offsetTableEntry.w	VBlank_Special			; $0A
+		offsetTableEntry.w	VBlank_TitleCard		; $0C
+		offsetTableEntry.w	VBlank_Unused2			; $0E ???
+		offsetTableEntry.w	VBlank_Pause			; $10
+		offsetTableEntry.w	VBlank_Fade				; $12
+		offsetTableEntry.w	VBlank_Sega_SkipLoad	; $14
+		offsetTableEntry.w	VBlank_Continue			; $16
+		offsetTableEntry.w	VBlank_TitleCard		; $18
+; ===========================================================================
+
+; 0 - runs when a frame ends before WaitForVBlank triggers (i.e. the game is lagging)
+VBlank_Lag:
+		cmpi.b	#$80+id_Level,(v_gamemode).w	; is game on level init sequence?
+		beq.s	.islevel						; if yes, branch
+		cmpi.b	#id_Level,(v_gamemode).w		; is game on a level proper?
+		bne.s	VBla_Music						; if not, branch
+
+	.islevel:
+		cmpi.b	#id_LZ,(v_zone).w				; is level LZ ?
+		bne.s	VBla_Music						; if not, branch
+
+		move.w	(vdp_control_port).l,d0
+		btst	#6,(v_megadrive).w				; is Megadrive PAL?
+		beq.s	.notPAL							; if not, branch
+
+		move.w	#$700,d0
+	.waitPAL:
+		dbf		d0,.waitPAL
+
+	.notPAL:
+		move.w	#1,(f_hbla_pal).w				; set flag to let HBlank know a frame has finished
+		stopZ80
+		waitZ80
+		tst.b	(f_water_pal_full).w					; is the water above top of screen?
+		bne.s	.waterabove 					; if yes, branch
+
+		writeCRAM	v_palette,0					; copy normal palette to CRAM (water palette will be copied by HBlank later)
+		bra.s	.waterbelow
+
+	.waterabove:
+		writeCRAM	v_palette_water,0			; copy water palette to CRAM
+
+	.waterbelow:
+		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
+
+	if S3KUnderwaterPalette
+		move.b	(v_hbla_line).w,(v_hbla_line_copy).w	; copy to previously unused RAM space to fix a flashing bug
+	endif
+
+		startZ80
+		; instead of branching back to VBla_Music, call directly.
+		jsr		(UpdateMusic).l
+		addq.l	#1,(v_vbla_count).w
+		movem.l	(sp)+,d0-a6
+		rte
+; ===========================================================================
+
+; 2 - GM_Sega> Sega_WaitPal, Sega_WaitEnd
+VBlank_Sega:
+		bsr.w	ReadPad_Palette_Sprites_HScroll	; read joypad, DMA palettes, sprites and hscroll
+
+; $14 - GM_Sega> Sega_WaitPal (once)
+VBlank_Sega_SkipLoad:
+		tst.w	(v_countdown).w
+		beq.w	.end
+		subq.w	#1,(v_countdown).w				; decrement timer
+
+	.end:
+		rts	
+; ===========================================================================
+
+; 4 - GM_Title> Tit_MainLoop, LevelSelect, GotoDemo; GM_Credits> Cred_WaitLoop, TryAg_MainLoop
+VBlank_Title:
+		bsr.w	ReadPad_Palette_Sprites_HScroll	; read joypad, DMA palettes, sprites and hscroll
+		bsr.w	LoadTilesAsYouMove_BGOnly		; update background
+		bsr.w	Process_PLC						; decompress up to 9 cells of Nemesis gfx if needed
+		tst.w	(v_countdown).w
+		beq.w	.end
+		subq.w	#1,(v_countdown).w				; decrement timer
+
+.end:
+		rts	
+; ===========================================================================
+
+; 6 - unused
+VBlank_Unused:
+		bra.w	ReadPad_Palette_Sprites_HScroll	; read joypad, DMA palettes, sprites and hscroll
+; ===========================================================================
+
+; $10 - PauseGame> Pause_Loop
+VBlank_Pause:
+		cmpi.b	#id_Special,(v_gamemode).w		; is game on special stage?
+		beq.w	VBlank_Special					; if yes, branch
+
+; 8 - GM_Level> Level_MainLoop, Level_FDLoop, Level_DelayLoop
+VBlank_Level:
+		stopZ80
+		waitZ80
+		bsr.w	ReadJoypads
+		tst.b	(f_water_pal_full).w					; is the water above top of screen?
+		bne.s	.waterabove						; if yes, branch
+
+		writeCRAM	v_palette,0					; copy normal palette to CRAM (water palette will be copied by HBlank later)
+		bra.s	.waterbelow
+
+.waterabove:
+		writeCRAM	v_palette_water,0			; copy water palette to CRAM
+
+.waterbelow:
+		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
+
+	if S3KUnderwaterPalette
+		move.b	(v_hbla_line).w,(v_hbla_line_copy).w	; copy to previously unused RAM space to fix a flashing bug
+	endif
+
+		writeVRAM	v_hscrolltablebuffer,vram_hscroll
+		writeVRAM	v_spritetablebuffer,vram_sprites
+
+		bsr.w		ProcessDMAQueue				; Mercury Use DMA Queue
+
+		startZ80
+		movem.l	(v_screenposx).w,d0-d7			; copy all camera & bg x/y positions to d0-d7
+		movem.l	d0-d7,(v_screenposx_dup).w		; create duplicates in RAM
+		movem.l	(v_fg_scroll_flags).w,d0-d1		; copy all fg/bg redraw direction flags to d0-d1
+		movem.l	d0-d1,(v_fg_scroll_flags_dup).w	; create duplicates in RAM
+		cmpi.b	#96,(v_hbla_line).w				; is HBlank set to run on line 96 or below? (42% of the way down the screen)
+		bhs.s	Demo_Time						; if yes, branch
+		move.b	#1,(f_hblank_run_snd).w		; set flag to run sound driver on HBlank
+		addq.l	#4,sp
+		bra.w	VBla_Exit
+
+; ---------------------------------------------------------------------------
+; Subroutine to	run a demo for an amount of time
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+Demo_Time:
+		bsr.w	LoadTilesAsYouMove				; display new tiles if camera has moved
+		jsr		(HUD_Update).l					; update HUD graphics
+		bsr.w	ProcessDPLC2					; decompress up to 3 cells of Nemesis gfx
+		tst.w	(v_countdown).w				; is there time left on the demo?
+		beq.w	.end							; if not, branch
+		subq.w	#1,(v_countdown).w				; decrement timer
+
+	.end:
+		rts	
+; End of function Demo_Time
+; ===========================================================================
+
+VBlank_Special:
+		stopZ80
+		waitZ80
+		bsr.w	ReadJoypads
+		writeCRAM	v_palette,0
+		writeVRAM	v_spritetablebuffer,vram_sprites
+		writeVRAM	v_hscrolltablebuffer,vram_hscroll
+		startZ80
+		bsr.w	PalCycle_SS						; update cycling palette
+		
+		bsr.w	ProcessDMAQueue					; Mercury Use DMA Queue
+
+	if DynamicSpecialStageWalls	; Mercury Dynamic Special Stage Walls
+		cmpi.b	#96,(v_hbla_line).w
+		bcc.s	.update
+		bra.s	.end
+		
+	.update:
+		jsr		(SS_LoadWalls).l
+
+	if HUDInSpecialStage	; Mercury HUD in Special Stage
+		jsr		(HUD_Update_SS).l
+	endif	; HUD in Special Stage End
+
+	endif	; Dynamic Special Stage Walls End
+
+		tst.w	(v_countdown).w				; is there time left on the demo?
+		beq.s	.end							; if not, return
+		subq.w	#1,(v_countdown).w				; subtract 1 from time left in demo
+
+	.end:
+		rts	
+; ===========================================================================
+
+; $C - GM_Level> Level_TtlCardLoop; GM_Special> SS_NormalExit
+; $18 - GM_Ending> End_LoadSonic (once), End_MainLoop
+VBlank_TitleCard:
+		stopZ80
+		waitZ80
+		bsr.w	ReadJoypads
+		tst.b	(f_water_pal_full).w					; is the water above top of screen?
+		bne.s	.waterabove						; if yes, branch
+
+		writeCRAM	v_palette,0					; copy normal palette to CRAM (water palette will be copied by HBlank later)
+		bra.s	.waterbelow
+
+	.waterabove:
+		writeCRAM	v_palette_water,0			; copy water palette to CRAM
+
+	.waterbelow:
+		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
+
+	if S3KUnderwaterPalette
+		move.b	(v_hbla_line).w,(v_hbla_line_copy).w	; copy to previously unused RAM space to fix a flashing bug
+	endif
+
+		writeVRAM	v_hscrolltablebuffer,vram_hscroll
+		writeVRAM	v_spritetablebuffer,vram_sprites
+		
+		bsr.w	ProcessDMAQueue					; Mercury Use DMA Queue
+
+		startZ80
+		movem.l	(v_screenposx).w,d0-d7			; copy all camera & bg x/y positions to d0-d7
+		movem.l	d0-d7,(v_screenposx_dup).w		; create duplicates in RAM
+		movem.l	(v_fg_scroll_flags).w,d0-d1		; copy all fg/bg redraw direction flags to d0-d1
+		movem.l	d0-d1,(v_fg_scroll_flags_dup).w	; create duplicates in RAM
+		bsr.w	LoadTilesAsYouMove				; display new tiles if camera has moved
+		jsr		(HUD_Update).l					; update HUD graphics
+		bra.w	Process_PLC						; decompress up to 9 cells of Nemesis gfx
+; ===========================================================================
+
+; $E - unused
+VBlank_Unused2:
+		rts	
+; ===========================================================================
+
+; $12 - PaletteWhiteIn, PaletteWhiteOut, PaletteFadeIn, PaletteFadeOut
+VBlank_Fade:
+		bsr.w	ReadPad_Palette_Sprites_HScroll	; read joypad, DMA palettes, sprites and hscroll
+		move.w	(v_hbla_hreg).w,(a5)			; set water palette position by sending VDP register $8Axx to control port (vdp_control_port)
+
+	if S3KUnderwaterPalette
+		move.b	(v_hbla_line).w,(v_hbla_line_copy).w	; copy to previously unused RAM space to fix a flashing bug
+	endif
+
+		bra.w	Process_PLC						; decompress up to 9 cells of Nemesis gfx
+; ===========================================================================
+
+; $16 - GM_Special> SS_FinLoop; GM_Continue> Cont_MainLoop
+VBlank_Continue:
+		stopZ80
+		waitZ80
+		bsr.w	ReadJoypads
+		writeCRAM	v_palette,0					; copy palette to CRAM
+		writeVRAM	v_spritetablebuffer,vram_sprites
+		writeVRAM	v_hscrolltablebuffer,vram_hscroll
+		startZ80
+
+		bsr.w	ProcessDMAQueue					; Mercury Use DMA Queue
+
+	if DynamicSpecialStageWalls ; Mercury Dynamic Special Stage Walls
+		cmpi.b	#96,(v_hbla_line).w
+		bcc.s	.update
+		bra.s	.end
+		
+	.update:
+		jsr		(SS_LoadWalls).l
+
+	if HUDInSpecialStage	; Mercury HUD in Special Stage
+		jsr		(HUD_Update_SS).l
+	endif	; HUD in Special Stage End
+
+	endif	; Dynamic Special Stage Walls End
+
+		tst.w	(v_countdown).w
+		beq.s	.end
+		subq.w	#1,(v_countdown).w				; decrement timer
+
+	.end:
+		rts	
+
+; ---------------------------------------------------------------------------
+; Subroutine to read joypad and DMA palettes, sprite table and hscroll table
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+ReadPad_Palette_Sprites_HScroll:
+		stopZ80
+		waitZ80
+		bsr.w	ReadJoypads
+		tst.b	(f_water_pal_full).w					; is water above top of screen?
+		bne.s	.waterabove						; if yes, branch
+		writeCRAM	v_palette,0					; copy normal palette to CRAM (water palette will be copied by HBlank later)
+		bra.s	.waterbelow
+
+	.waterabove:
+		writeCRAM	v_palette_water,0			; copy water palette to CRAM
+
+	.waterbelow:
+		writeVRAM	v_spritetablebuffer,vram_sprites
+		writeVRAM	v_hscrolltablebuffer,vram_hscroll
+		startZ80
+		
+		bra.w		ProcessDMAQueue				; Mercury Use DMA Queue
+; End of function ReadPad_Palette_Sprites_HScroll
+
+; ---------------------------------------------------------------------------
+; Horizontal interrupt
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+HBlank:
+
+	if S3KUnderwaterPalette
+		tst.w	(f_hbla_pal).w			; is palette set to change?
+		beq.s	.nochg					; if not, branch
+		move.w	#0,(f_hbla_pal).w
+		movem.l	d0-d1/a0-a2,-(sp)
+
+		lea		(vdp_data_port).l,a1
+		move.w	#$8A00+223,4(a1)		; reset HBlank register
+		stopZ80
+
+		waitZ80
+		movea.l	(v_watertranstable).w,a2	; load stored transition table to a2
+		moveq	#$F,d0						; adjust to push artifacts off screen
+
+	.loop:
+		dbf		d0,.loop				; waste a few cycles here
+
+		move.w	(a2)+,d1
+		move.b	(v_hbla_line_copy).w,d0		; previously unused RAM space utilized to fix a flashing bug
+		subi.b	#200,d0					; is H-int occuring below line 200?
+		bcs.s	.transferColors			; if it is, branch
+		sub.b	d0,d1
+		bcs.s	.skipTransfer
+
+	.transferColors:
+		move.w	(a2)+,d0
+		lea		(v_palette_water).w,a0	; get palette from RAM
+		adda.w	d0,a0
+		addi.w	#$C000,d0
+		swap	d0
+		move.l	d0,4(a1)				; write to CRAM at appropriate address
+		move.l	(a0)+,(a1)				; transfer two colors to CRAM
+		move.w	(a0)+,(a1)				; transfer the third color to CRAM
+		nop
+		nop
+		moveq	#$24,d0
+
+	.wasteSomeCycles:
+		dbf		d0,.wasteSomeCycles
+		dbf		d1,.transferColors		; repeat for number of colors
+
+	.skipTransfer:
+		startZ80
+		movem.l	(sp)+,d0-d1/a0-a2
+	
+	else
+	
+		disable_ints
+		tst.w	(f_hbla_pal).w			; is palette set to change?
+		beq.s	.nochg					; if not, branch
+		move.w	#0,(f_hbla_pal).w
+		movem.l	a0-a1,-(sp)				; save a0-a1 to stack
+		lea		(vdp_data_port).l,a1
+		lea		(v_palette_water).w,a0	; get palette from RAM
+		move.l	#$C0000000,4(a1)		; set VDP to CRAM write
+
+		rept 32
+			move.l	(a0)+,(a1)			; move palette to CRAM
+		endm
+
+		move.w	#$8A00+223,4(a1)		; reset HBlank register
+		movem.l	(sp)+,a0-a1				; restore a0-a1 from stack
+	endif
+
+		tst.b	(f_hblank_run_snd).w	; is flag set to update sound & some graphics during HBlank?
+		bne.s	.update_hblank			; if yes, branch
+
+	.nochg:
+		rte	
+; ===========================================================================
+
+; The following only runs during a level and HBlank is set to run on line 96 or below
+	.update_hblank:
+		move.b	#0,(f_hblank_run_snd).w
+		movem.l	d0-a6,-(sp)
+		bsr.w	Demo_Time
+		jsr		(UpdateMusic).l
+		movem.l	(sp)+,d0-a6
+		rte	
+; End of function HBlank
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	initialise joypads
+; ---------------------------------------------------------------------------
+
+JoypadInit:
+		stopZ80
+		waitZ80
+		moveq	#$40,d0
+		move.b	d0,(z80_port_1_control+1).l		; init port 1 (joypad 1)
+		move.b	d0,(z80_port_2_control+1).l		; init port 2 (joypad 2)
+		move.b	d0,(z80_expansion_control+1).l	; init port 3 (expansion/extra)
+		startZ80
+		rts	
+; End of function JoypadInit
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	read joypad input, and send it to the RAM
+; ---------------------------------------------------------------------------
+
+ReadJoypads:
+		lea		(v_jpadheld_actual).w,a0	; address where joypad states are written
+		lea		(z80_port_1_data+1).l,a1	; first	joypad port
+		bsr.s	.read						; do the first joypad
+		addq.w	#2,a1						; do the second	joypad
+
+	.read:
+		move.b	#0,(a1)						; poll joypad data port (00SA 00DU)
+		nop	
+		nop	
+		move.b	(a1),d0						; get joypad port data (d0 = 00SA 00DU)
+		add.b	d0,d0
+		add.b	d0,d0						; d0 = SA00DU00
+		andi.b	#$C0,d0						; d0 = SA000000
+		move.b	#$40,(a1)					; poll joypad data port again (00CB RLDU)
+		nop	
+		nop	
+		move.b	(a1),d1						; get joypad port data (d1 = 00CB RLDU)
+
+	; Hivebrain 6-button support
+		move.b	#0,(a1)						; poll joypad data port
+		nop	
+		nop	
+		move.b	#$40,(a1)
+		nop	
+		nop	
+		move.b	#0,(a1)
+		nop	
+		nop	
+		move.b	#$40,(a1)					; set port to read 00CBMXYZ
+		nop	
+		nop	
+		move.b	(a1),d2						; d2 = 00CBMXYZ
+		
+		andi.b	#%00111111,d1				; d1 = 00CBRLDU
+	; 6-button support end
+
+		or.b	d1,d0						; fuse together into one joypad bit array
+		not.b	d0
+		move.b	(a0),d1						; get press button data
+		eor.b	d0,d1						; toggle off buttons that are being held
+		move.b	d0,(a0)+					; put raw joypad input (for held buttons) in F604/F606
+		and.b	d0,d1
+		move.b	d1,(a0)+					; put pressed controller input in F605/F607
+
+	; Hivebrain 6-button support
+		not.b	d2							; invert bits, so that 1 = pressed
+		andi.b	#%00001111,d2				; d2 = 0000MXYZ
+		move.b	(a0),d1						; d1 = previous joypad state
+		eor.b	d2,d1
+		move.b	d2,(a0)+					; v_joypad_hold_actual_xyz = 0000MXYZ
+		and.b	d2,d1						; d1 = new joypad inputs only
+		move.b	d1,(a0)+					; v_joypad_press_actual_xyz = 0000MXYZ (new only)
+	; 6-button support end
+
+		rts	
+; End of function ReadJoypads
+; ===========================================================================
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+VDPSetupGame:
+		lea		(vdp_control_port).l,a0
+		lea		(vdp_data_port).l,a1
+		lea		VDPSetupArray(pc),a2
+		moveq	#$12,d7
+
+.setreg:
+		move.w	(a2)+,(a0)
+		dbf		d7,.setreg								; set the VDP registers
+
+		move.w	VDPSetupArray+2(pc),(v_vdp_buffer1).w	; Saves 8 cycles
+		move.w	#$8A00+223,(v_hbla_hreg).w				; H-INT every 224th scanline
+		moveq	#0,d0
+		move.l	#$C0000000,(vdp_control_port).l			; set VDP to CRAM write
+		moveq	#$1F,d7
+
+.clrCRAM:
+		move.l	d0,(a1)									; clear longwords instead of words (384 cycles vs. 512)
+		dbf		d7,.clrCRAM								; clear	the CRAM
+
+		clr.l	(v_scrposy_vdp).w
+		move.l	d1,-(sp)
+		fillVRAM	0,0,$10000							; clear the entirety of VRAM
+		move.l	(sp)+,d1
+		rts	
+; End of function VDPSetupGame
+; ===========================================================================
+
+VDPSetupArray:
+		dc.w $8004		; 8-colour mode
+		dc.w $8134		; enable V.interrupts, enable DMA
+		dc.w $8200+(vram_fg>>10) ; set foreground nametable address
+		dc.w $8300+($A000>>10)	; set window nametable address
+		dc.w $8400+(vram_bg>>13) ; set background nametable address
+		dc.w $8500+(vram_sprites>>9) ; set sprite table address
+		dc.w $8600		; unused
+		dc.w $8700		; set background colour (palette entry 0)
+		dc.w $8800		; unused
+		dc.w $8900		; unused
+		dc.w $8A00		; default H.interrupt register
+		dc.w $8B00		; full-screen vertical scrolling
+		dc.w $8C81		; 40-cell display mode
+		dc.w $8D00+(vram_hscroll>>10) ; set background hscroll address
+		dc.w $8E00		; unused
+		dc.w $8F02		; set VDP increment size
+		dc.w $9001		; 64-cell hscroll size
+		dc.w $9100		; window horizontal position
+		dc.w $9200		; window vertical position
+
+; ---------------------------------------------------------------------------
+; Subroutine to	clear the screen
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+ClearScreen:
+		fillVRAM	0, vram_fg, vram_fg+plane_size_64x32 ; clear foreground namespace
+		fillVRAM	0, vram_bg, vram_bg+plane_size_64x32 ; clear background namespace
+
+		clr.l	(v_scrposy_vdp).w
+
+		; Fixed
+		jsr		(Init_SpriteTable).l
+		clearRAM v_hscrolltablebuffer,v_hscrolltablebuffer_end_padded
+
+		rts	
+; End of function ClearScreen
+
+; ---------------------------------------------------------------------------
+; Subroutine to load the DAC driver
+; ---------------------------------------------------------------------------
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; SoundDriverLoad:
+DACDriverLoad:
+		nop	
+		stopZ80
+		resetZ80
+		lea	(DACDriver).l,a0	; load DAC driver
+		lea	(z80_ram).l,a1		; target Z80 RAM
+		bsr.w	KosDec			; decompress
+		resetZ80a
+		nop	
+		nop	
+		nop	
+		nop	
+		resetZ80
+		startZ80
+		rts	
+; End of function DACDriverLoad
+
+		include	"_inc/Queue Sound Routines.asm"
+		include	"_inc/PauseGame.asm"
+
+; ---------------------------------------------------------------------------
+; Subroutine to	copy a tile map from RAM to VRAM namespace
+
+; input:
+;	a1 = tile map address
+;	d0 = VRAM address
+;	d1 = width (cells)
+;	d2 = height (cells)
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+TilemapToVRAM:
+		lea		(vdp_data_port).l,a6
+		move.l	#$800000,d4
+
+Tilemap_Line:
+		move.l	d0,4(a6)			; move d0 to VDP_control_port
+		move.w	d1,d3
+
+Tilemap_Cell:
+		move.w	(a1)+,(a6)			; write value to namespace
+		dbf		d3,Tilemap_Cell		; next tile
+		add.l	d4,d0				; goto next line
+		dbf		d2,Tilemap_Line		; next line
+		rts	
+; End of function TilemapToVRAM
+
+		include	"_inc/DMA Queue.asm"
+		include	"_inc/Nemesis Decompression.asm"
+
+
+; ---------------------------------------------------------------
+; Load uncompressed art to VRAM
+;
+; Inputs:
+; a0 = source offset
+; d0 = length in tiles
+; d1 = VRAM address
+; ---------------------------------------------------------------
+LoadUncArt:
+		move.w	sr,-(sp)
+		disable_ints
+		lea		$C00000.l,a6    ; get VDP data port
+		move.l	d1,4(a6)		; set VDP ctrl port
+
+	.loop:
+	rept 8
+		move.l	(a0)+,(a6)		; transfer $20 bytes to VDP data port
+	endr
+
+		dbf		d0,.loop
+
+		move.w 	(sp)+,sr
+		rts
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Load uncompressed art list to VRAM
+; Implemented by TheBlad768
+;
+; Inputs:
+; a1 = list address
+; d1 = VRAM address
+; ---------------------------------------------------------------------------
+
+; =============== S U B R O U T I N E =======================================
+
+LoadUncArt2:
+		move.w	sr,-(sp)
+		disable_ints
+		lea		$C00000.l,a6	; get VDP data port
+
+		move.l	d1,4(a6)		; set VDP ctrl port
+		move.w	(a1)+,d0		; number of uncompressed graphics in list
+
+	.load:
+		movea.l	(a1)+,a2		; load art pointer
+		move.w	(a1)+,d1		; get art size
+
+	.loop:
+	rept 8
+		move.l	(a2)+,(a6)		; transfer $20 bytes to VDP data port
+	endr
+
+		dbf		d1,.loop
+		dbf		d0,.load
+
+		move.w	(sp)+,sr
+		rts
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to load PLCs for levels
+; I added this due to splitting level PLCs from the rest
+; This should make a dynamic PLC toggle easier to manage.
+; ---------------------------------------------------------------------------
+
+AddLevelPLC:
+		movem.l	a1-a2,-(sp)
+		lea		(LevelLoadCues).l,a1
+		bra.s	LoadPLC
+
+; ---------------------------------------------------------------------------
+; Subroutine to load pattern load cues (aka to queue pattern load requests)
+; ---------------------------------------------------------------------------
+
+; ARGUMENTS
+; d0 = index of PLC list
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; LoadPLC:
+AddPLC:
+		movem.l	a1-a2,-(sp)
+		lea	(ArtLoadCues).l,a1
+
+LoadPLC:
+		add.w	d0,d0
+		move.w	(a1,d0.w),d0
+		lea	(a1,d0.w),a1		; jump to relevant PLC
+		lea	(v_plc_buffer).w,a2 ; PLC buffer space
+
+.findspace:
+		tst.l	(a2)		; is space available in RAM?
+		beq.s	.copytoRAM	; if yes, branch
+		addq.w	#6,a2		; if not, try next space
+		bra.s	.findspace
+; ===========================================================================
+
+.copytoRAM:
+		move.w	(a1)+,d0	; get length of PLC
+		bmi.s	.skip
+
+.loop:
+		move.l	(a1)+,(a2)+
+		move.w	(a1)+,(a2)+	; copy PLC to RAM
+		dbf	d0,.loop	; repeat for length of PLC
+
+.skip:
+		movem.l	(sp)+,a1-a2 ; a1=object
+		rts	
+; End of function AddPLC
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+; Queue pattern load requests, but clear the PLQ first
+
+; ARGUMENTS
+; d0 = index of PLC list (see ArtLoadCues)
+
+; NOTICE: This subroutine does not check for buffer overruns. The programmer
+;	  (or hacker) is responsible for making sure that no more than
+;	  16 load requests are copied into the buffer.
+;	  _________DO NOT PUT MORE THAN 16 LOAD REQUESTS IN A LIST!__________
+;         (or if you change the size of Plc_Buffer, the limit becomes (Plc_Buffer_Only_End-Plc_Buffer)/6)
+
+; LoadPLC2:
+NewPLC:
+		movem.l	a1-a2,-(sp)
+		lea		(ArtLoadCues).l,a1
+		add.w	d0,d0
+		move.w	(a1,d0.w),d0
+		adda.w	d0,a1			; jump to relevant PLC (HAME: Replace lea instruction)
+		bsr.s	ClearPLC		; erase any data in PLC buffer space
+		lea		(v_plc_buffer).w,a2
+		move.w	(a1)+,d0		; get length of PLC
+		bmi.s	.skip			; if it's negative, skip the next loop
+
+.loop:
+		move.l	(a1)+,(a2)+
+		move.w	(a1)+,(a2)+		; copy PLC to RAM
+		dbf		d0,.loop		; repeat for length of PLC
+
+.skip:
+		movem.l	(sp)+,a1-a2
+		rts	
+; End of function NewPLC
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; ---------------------------------------------------------------------------
+; Subroutine to	clear the pattern load cues
+; ---------------------------------------------------------------------------
+
+; Clear the pattern load queue ($FFF680 - $FFF700)
+; RetroKoH/Devon Optimization: Clears in blocks w/ d0 instead of .clr
+
+ClearPLC:
+		lea		(v_plc_buffer).w,a2	; PLC buffer space in RAM
+		moveq	#0,d0
+		moveq	#(v_plc_buffer_end-v_plc_buffer)/$10-1,d1
+
+.loop:
+		move.l	d0,(a2)+
+		move.l	d0,(a2)+
+		move.l	d0,(a2)+
+		move.l	d0,(a2)+
+		dbf		d1,.loop
+		rts	
+; End of function ClearPLC
+
+; ---------------------------------------------------------------------------
+; Subroutine to	use graphics listed in a pattern load cue
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+RunPLC:
+		tst.l	(v_plc_buffer).w
+		beq.s	Rplc_Exit
+		tst.w	(v_plc_patternsleft).w
+		bne.s	Rplc_Exit
+		movea.l	(v_plc_buffer).w,a0
+		lea		NemDec_WriteRowToVDP(pc),a3
+		lea		(v_ngfx_buffer).w,a1
+		move.w	(a0)+,d2
+		bpl.s	loc_160E
+		adda.w	#$A,a3
+
+loc_160E:
+		andi.w	#$7FFF,d2
+		bsr.w	NemDec4
+		move.b	(a0)+,d5
+		asl.w	#8,d5
+		move.b	(a0)+,d5
+		moveq	#$10,d6
+		moveq	#0,d0
+		move.l	a0,(v_plc_buffer).w
+		move.l	a3,(v_plc_ptrnemcode).w
+		move.l	d0,(v_plc_repeatcount).w
+		move.l	d0,(v_plc_paletteindex).w
+		move.l	d0,(v_plc_previousrow).w
+		move.l	d5,(v_plc_dataword).w
+		move.l	d6,(v_plc_shiftvalue).w
+		move.w	d2,(v_plc_patternsleft).w	; FraGag Fix Race Condition w/ PLCs
+
+Rplc_Exit:
+		rts	
+; End of function RunPLC
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+Process_PLC:
+		tst.w	(v_plc_patternsleft).w
+		beq.s	Rplc_Exit
+		move.w	#9,(v_plc_framepatternsleft).w
+		moveq	#0,d0
+		move.w	(v_plc_buffer+4).w,d0
+		addi.w	#$120,(v_plc_buffer+4).w
+		bra.s	loc_1676
+; End of function Process_PLC
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+; sub_165E:
+ProcessDPLC2:
+		tst.w	(v_plc_patternsleft).w
+		beq.s	locret_16DA
+		move.w	#3,(v_plc_framepatternsleft).w
+		moveq	#0,d0
+		move.w	(v_plc_buffer+4).w,d0
+		addi.w	#$60,(v_plc_buffer+4).w
+
+loc_1676:
+		lea	(vdp_control_port).l,a4
+		lsl.l	#2,d0
+		lsr.w	#2,d0
+		ori.w	#$4000,d0
+		swap	d0
+		move.l	d0,(a4)
+		subq.w	#4,a4
+		movea.l	(v_plc_buffer).w,a0
+		movea.l	(v_plc_ptrnemcode).w,a3
+		move.l	(v_plc_repeatcount).w,d0
+		move.l	(v_plc_paletteindex).w,d1
+		move.l	(v_plc_previousrow).w,d2
+		move.l	(v_plc_dataword).w,d5
+		move.l	(v_plc_shiftvalue).w,d6
+		lea	(v_ngfx_buffer).w,a1
+
+loc_16AA:
+		movea.w	#8,a5
+		bsr.w	NemDec3
+		subq.w	#1,(v_plc_patternsleft).w
+		beq.s	loc_16DC
+		subq.w	#1,(v_plc_framepatternsleft).w
+		bne.s	loc_16AA
+		move.l	a0,(v_plc_buffer).w
+		move.l	a3,(v_plc_ptrnemcode).w
+		move.l	d0,(v_plc_repeatcount).w
+		move.l	d1,(v_plc_paletteindex).w
+		move.l	d2,(v_plc_previousrow).w
+		move.l	d5,(v_plc_dataword).w
+		move.l	d6,(v_plc_shiftvalue).w
+
+locret_16DA:
+		rts	
+; ===========================================================================
+
+loc_16DC:
+	; Vladikcomper Pattern Load Cues Queue Shifting Bug fix
+		lea		(v_plc_buffer).w,a0
+		lea 	6(a0),a1
+		moveq   #$E,d0		; do $F cues
+ 
+loc_16E2:
+		move.l  (a1)+,(a0)+
+		move.w  (a1)+,(a0)+
+		dbf 	d0,loc_16E2
+
+		moveq   #0,d0
+		move.l  d0,(a0)+	; clear the last cue to avoid overcopying it
+		move.w  d0,(a0)+	;
+		rts
+	; Pattern Load Cues Queue Shifting Bug Fix End
+; End of function ProcessDPLC2
+
+; ---------------------------------------------------------------------------
+; Subroutine to	execute	the pattern load cue
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+QuickPLC:
+		lea	(ArtLoadCues).l,a1 ; load the PLC index
+		add.w	d0,d0
+		move.w	(a1,d0.w),d0
+		lea	(a1,d0.w),a1
+		move.w	(a1)+,d1	; get length of PLC
+
+Qplc_Loop:
+		movea.l	(a1)+,a0	; get art pointer
+		moveq	#0,d0
+		move.w	(a1)+,d0	; get VRAM address
+		lsl.l	#2,d0
+		lsr.w	#2,d0
+		ori.w	#$4000,d0
+		swap	d0
+		move.l	d0,(vdp_control_port).l ; converted VRAM address to VDP format
+		bsr.w	NemDec		; decompress
+		dbf	d1,Qplc_Loop	; repeat for length of PLC
+		rts	
+; End of function QuickPLC
+
+		include	"_inc/Enigma Decompression.asm"
+		include	"_inc/Kosinski Decompression.asm"
+		include "_inc/Comper Decompression.asm"		; New format ready for use -- Vladikcomper
+
+		include	"_inc/PaletteCycle.asm"
+
+; Title Screen Cycling Palette Removed. Use GHZ's instead. -- RetroKoH Title Screen Adjustment
+Pal_GHZCyc:		binclude	"palette/Cycle - GHZ.bin"
+Pal_LZCyc1:		binclude	"palette/Cycle - LZ Waterfall.bin"
+Pal_LZCyc2:		binclude	"palette/Cycle - LZ Conveyor Belt.bin"
+Pal_LZCyc3:		binclude	"palette/Cycle - LZ Conveyor Belt Underwater.bin"
+Pal_SBZ3Cyc:	binclude	"palette/Cycle - SBZ3 Waterfall.bin"
+Pal_MZCyc:		binclude	"palette/Cycle - MZ (Unused).bin"
+Pal_SLZCyc:		binclude	"palette/Cycle - SLZ.bin"
+Pal_SYZCyc1:	binclude	"palette/Cycle - SYZ1.bin"
+Pal_SYZCyc2:	binclude	"palette/Cycle - SYZ2.bin"
+
+Pal_SBZCyc1:	binclude	"palette/Cycle - SBZ 1.bin"
+Pal_SBZCyc2:	binclude	"palette/Cycle - SBZ 2.bin"
+Pal_SBZCyc3:	binclude	"palette/Cycle - SBZ 3.bin"
+Pal_SBZCyc4:	binclude	"palette/Cycle - SBZ 4.bin"
+Pal_SBZCyc5:	binclude	"palette/Cycle - SBZ 5.bin"
+Pal_SBZCyc6:	binclude	"palette/Cycle - SBZ 6.bin"
+Pal_SBZCyc7:	binclude	"palette/Cycle - SBZ 7.bin"
+Pal_SBZCyc8:	binclude	"palette/Cycle - SBZ 8.bin"
+Pal_SBZCyc9:	binclude	"palette/Cycle - SBZ 9.bin"
+Pal_SBZCyc10:	binclude	"palette/Cycle - SBZ 10.bin"
+
+	; These will contain various sets of fading effects.
+	; Full fade to/from black by MarkeyJester
+	; Full fade to/from white by RetroKoH
+	; Other fading color effects by RetroKoH
+		include "_inc/PaletteFadeIn.asm"
+		include "_inc/PaletteFadeOut.asm"
+		include "_inc/PaletteFadeWhiteIn.asm"	; PaletteWhiteIn: (Special Stage Fade Out)
+		include "_inc/PaletteFadeWhiteOut.asm"	; PaletteWhiteOut: (Special Stage Fade Out)
+
+; ---------------------------------------------------------------------------
+; Palette cycling routine - Sega logo
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+PalCycle_Sega:
+		tst.b	(v_pcyc_time+1).w
+		bne.s	loc_206A
+		lea	(v_palette+$20).w,a1
+		lea	(Pal_Sega1).l,a0
+		moveq	#5,d1
+		move.w	(v_pcyc_num).w,d0
+
+loc_2020:
+		bpl.s	loc_202A
+		addq.w	#2,a0
+		subq.w	#1,d1
+		addq.w	#2,d0
+		bra.s	loc_2020
+; ===========================================================================
+
+loc_202A:
+		move.w	d0,d2
+		andi.w	#$1E,d2
+		bne.s	loc_2034
+		addq.w	#2,d0
+
+loc_2034:
+		cmpi.w	#$60,d0
+		bhs.s	loc_203E
+		move.w	(a0)+,(a1,d0.w)
+
+loc_203E:
+		addq.w	#2,d0
+		dbf	d1,loc_202A
+
+		move.w	(v_pcyc_num).w,d0
+		addq.w	#2,d0
+		move.w	d0,d2
+		andi.w	#$1E,d2
+		bne.s	loc_2054
+		addq.w	#2,d0
+
+loc_2054:
+		cmpi.w	#$64,d0
+		blt.s	loc_2062
+		move.w	#$401,(v_pcyc_time).w
+		moveq	#-$C,d0
+
+loc_2062:
+		move.w	d0,(v_pcyc_num).w
+		moveq	#1,d0
+		rts	
+; ===========================================================================
+
+loc_206A:
+		subq.b	#1,(v_pcyc_time).w
+		bpl.s	loc_20BC
+		move.b	#4,(v_pcyc_time).w
+		move.w	(v_pcyc_num).w,d0
+		addi.w	#$C,d0
+		cmpi.w	#$30,d0
+		blo.s	loc_2088
+		moveq	#0,d0
+		rts	
+; ===========================================================================
+
+loc_2088:
+		move.w	d0,(v_pcyc_num).w
+		lea	(Pal_Sega2).l,a0
+		lea	(a0,d0.w),a0
+		lea	(v_palette+$04).w,a1
+		move.l	(a0)+,(a1)+
+		move.l	(a0)+,(a1)+
+		move.w	(a0)+,(a1)
+		lea	(v_palette+$20).w,a1
+		moveq	#0,d0
+		moveq	#$2C,d1
+
+loc_20A8:
+		move.w	d0,d2
+		andi.w	#$1E,d2
+		bne.s	loc_20B2
+		addq.w	#2,d0
+
+loc_20B2:
+		move.w	(a0),(a1,d0.w)
+		addq.w	#2,d0
+		dbf	d1,loc_20A8
+
+loc_20BC:
+		moveq	#1,d0
+		rts	
+; End of function PalCycle_Sega
+
+; ===========================================================================
+
+Pal_Sega1:	binclude	"palette/Sega1.bin"
+Pal_Sega2:	binclude	"palette/Sega2.bin"
+
+; ---------------------------------------------------------------------------
+; Subroutines to load palettes
+
+; input:
+;	d0 = index number for palette
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; PalLoad1:
+PalLoad_Fade:
+		lea		(PalPointers).l,a1
+		lsl.w	#3,d0
+		adda.w	d0,a1
+		movea.l	(a1)+,a2	; get palette data address
+		movea.w	(a1)+,a3	; get target RAM address
+		adda.w	#v_palette_fading-v_palette,a3		; skip to "main" RAM address
+		move.w	(a1)+,d7	; get length of palette data
+
+.loop:
+		move.l	(a2)+,(a3)+	; move data to RAM
+		dbf		d7,.loop
+		rts	
+; End of function PalLoad_Fade
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; PalLoad2:
+PalLoad:
+		lea		(PalPointers).l,a1
+		lsl.w	#3,d0
+		adda.w	d0,a1
+		movea.l	(a1)+,a2	; get palette data address
+		movea.w	(a1)+,a3	; get target RAM address
+		move.w	(a1)+,d7	; get length of palette
+
+.loop:
+		move.l	(a2)+,(a3)+	; move data to RAM
+		dbf		d7,.loop
+		rts	
+; End of function PalLoad
+
+	if SuperMod
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+; Used to load in proper flower colors to overwrite the cyan emerald colors.
+
+PalLoad_EndFlowers:
+		lea		Pal_EndFlowers,a2		; get palette data address
+		lea		v_palette_fading+$2C,a3	; get target RAM address
+		move.l	(a2)+,(a3)+				; move data to RAM
+		move.l	(a2)+,(a3)+				; don't need to loop for two moves
+		rts	
+; End of function PalLoad_EndFlowers
+	endif
+
+; ---------------------------------------------------------------------------
+; Underwater palette loading subroutine
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; PalLoad3_Water:
+PalLoad_Fade_Water:
+		lea		(PalPointers).l,a1
+		lsl.w	#3,d0
+		adda.w	d0,a1
+		movea.l	(a1)+,a2	; get palette data address
+		movea.w	(a1)+,a3	; get target RAM address
+		suba.w	#v_palette-v_palette_water,a3		; skip to "main" RAM address
+		move.w	(a1)+,d7	; get length of palette data
+
+.loop:
+		move.l	(a2)+,(a3)+	; move data to RAM
+		dbf		d7,.loop
+		rts	
+; End of function PalLoad_Fade_Water
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; PalLoad4_Water:
+PalLoad_Water:
+		lea		(PalPointers).l,a1
+		lsl.w	#3,d0
+		adda.w	d0,a1
+		movea.l	(a1)+,a2	; get palette data address
+		movea.w	(a1)+,a3	; get target RAM address
+		suba.w	#v_palette-v_palette_water_fading,a3
+		move.w	(a1)+,d7	; get length of palette data
+
+.loop:
+		move.l	(a2)+,(a3)+	; move data to RAM
+		dbf		d7,.loop
+		rts	
+; End of function PalLoad_Water
+
+; ===========================================================================
+
+	if DynamicPalettes
+		include	"_inc/Palette Pointers - Dynamic Palettes.asm"
+	else
+		include	"_inc/Palette Pointers.asm"
+	endif
+
+; ---------------------------------------------------------------------------
+; Palette data
+; ---------------------------------------------------------------------------
+bincludePalette macro path,{INTLABEL},{GLOBALSYMBOLS}
+__LABEL__:	binclude	path
+__LABEL___end:
+	endm
+
+	if ~~FadeInSEGA
+Pal_SegaBG:		bincludePalette	"palette/Sega Background.bin"
+	endif
+
+Pal_Title:		bincludePalette	"palette/Title Screen.bin"
+
+	if NewLevelSelect
+Pal_LevelSel:	bincludePalette	"palette/Level Select (S2).bin"
+Pal_LevSelIcons:	include "palette/S2 Level Select/Icons.asm"
+Pal_LevSelIcons_end:
+	else
+Pal_LevelSel:	bincludePalette	"palette/Level Select.bin"
+	endif
+
+; ---------------------------------------------------------------------------
+	if ProtoSonicPalette
+Pal_Sonic:		bincludePalette	"palette/Sonic - Proto.bin"
+	else
+Pal_Sonic:		bincludePalette	"palette/Sonic.bin"
+	endif
+
+	if GHZForeverPal
+Pal_GHZ:		bincludePalette	"palette/Green Hill Zone - Forever.bin"
+	else
+Pal_GHZ:		bincludePalette	"palette/Green Hill Zone - Original.bin"
+	endif
+
+Pal_LZ:			bincludePalette	"palette/Labyrinth Zone.bin"
+Pal_LZWater:	bincludePalette	"palette/Labyrinth Zone Underwater.bin"
+Pal_MZ:			bincludePalette	"palette/Marble Zone.bin"
+Pal_SLZ:		bincludePalette	"palette/Star Light Zone.bin"
+Pal_SYZ:		bincludePalette	"palette/Spring Yard Zone.bin"
+Pal_SBZ1:		bincludePalette	"palette/SBZ Act 1.bin"
+Pal_SBZ2:		bincludePalette	"palette/SBZ Act 2.bin"
+Pal_Special:	bincludePalette	"palette/Special Stage.bin"
+
+	if NewSBZ3LevelArt
+Pal_SBZ3:		bincludePalette	"palette/SBZ Act 3 - New.bin"
+Pal_SBZ3Water:	bincludePalette	"palette/SBZ Act 3 Underwater - New.bin"
+	else
+Pal_SBZ3:		bincludePalette	"palette/SBZ Act 3.bin"
+Pal_SBZ3Water:	bincludePalette	"palette/SBZ Act 3 Underwater.bin"
+	endif
+
+Pal_LZSonWater:	bincludePalette	"palette/Sonic - LZ Underwater.bin"
+Pal_SBZ3SonWat:	bincludePalette	"palette/Sonic - SBZ3 Underwater.bin"
+; ---------------------------------------------------------------------------
+
+Pal_SSResult:	bincludePalette	"palette/Special Stage Results.bin"
+Pal_Continue:	bincludePalette	"palette/Special Stage Continue Bonus.bin"
+
+
+; Ending palettes
+
+	if SuperMod
+; ---------------------------------------------------------------------------
+	if GHZForeverPal
+Pal_Ending:		bincludePalette	"palette/Ending - SuperMod - Forever.bin"
+	else
+Pal_Ending:		bincludePalette	"palette/Ending - SuperMod - Original.bin"
+	endif
+Pal_EndFlowers:	bincludePalette	"palette/Ending - SuperMod - Flowers.bin"
+; ---------------------------------------------------------------------------
+	else
+; ---------------------------------------------------------------------------
+	if GHZForeverPal
+Pal_Ending:		bincludePalette	"palette/Ending - Forever.bin"
+	else
+Pal_Ending:		bincludePalette	"palette/Ending - Original.bin"
+	endif
+; ---------------------------------------------------------------------------
+	endif
+
+
+; ---------------------------------------------------------------------------
+; Subroutine to	wait for VBlank routines to complete
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+WaitForVBla:
+		enable_ints
+
+.wait:
+		tst.b	(v_vbla_routine).w ; has VBlank routine finished?
+		bne.s	.wait		; if not, branch
+		rts	
+; End of function WaitForVBla
+
+		include	"_incObj/sub RandomNumber.asm"
+		include	"_incObj/sub CalcSine.asm"
+		include	"_incObj/sub CalcAngle.asm"
+
+		include "_screens/SEGA Screen.asm"
+		include "_screens/Title Screen.asm"
+	
+	if SMSResults
+		include "_screens/Results Screen.asm"
+	endif
+
+	if ~~AmbienceMode
+; ---------------------------------------------------------------------------
+; Music	playlist
+; ---------------------------------------------------------------------------
+	if DynamicBGMs
+
+MusicList:
+		dc.b bgm_GHZ1, bgm_GHZ2, bgm_GHZ3, bgm_GHZ1	; GHZ
+		dc.b bgm_LZ1, bgm_LZ2, bgm_LZ3, bgm_SBZ3	; LZ	(SBZ3 is actually LZ4)
+		dc.b bgm_MZ1, bgm_MZ2, bgm_MZ3, bgm_MZ1		; MZ
+		dc.b bgm_SLZ1, bgm_SLZ2, bgm_SLZ3, bgm_SLZ1	; SLZ
+		dc.b bgm_SYZ1, bgm_SYZ2, bgm_SYZ3, bgm_SYZ1	; SYZ
+		dc.b bgm_SBZ1, bgm_SBZ2, bgm_FZ, bgm_SBZ1	; SBZ	(FZ is actually SBZ3)
+		zonewarning MusicList,4
+		dc.b bgm_FZ, bgm_FZ, bgm_FZ, bgm_FZ			; Final Zone (Never used w/ Ending)
+		even
+
+	else
+
+MusicList:
+		dc.b bgm_GHZ	; GHZ
+		dc.b bgm_LZ		; LZ
+		dc.b bgm_MZ		; MZ
+		dc.b bgm_SLZ	; SLZ
+		dc.b bgm_SYZ	; SYZ
+		dc.b bgm_SBZ	; SBZ
+		zonewarning MusicList,1
+		dc.b bgm_FZ		; Final Zone (Never used w/ Ending)
+		even
+
+	endif
+; ===========================================================================
+	endif
+
+		include "_screens/Level.asm"
+
+		include	"_inc/LZWaterFeatures.asm"
+		include	"_inc/MoveSonicInDemo.asm"
+
+		include "_inc/Collision Loading.asm"
+
+		include	"_inc/Oscillatory Routines.asm"
+
+; ---------------------------------------------------------------------------
+; Subroutine to	change synchronised animation variables (rings, giant rings)
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+SynchroAnimate:
+
+; Used for GHZ spiked log
+Sync1:
+		subq.b	#1,(v_ani0_time).w	; has timer reached 0?
+		bpl.s	Sync2				; if not, branch
+		move.b	#$B,(v_ani0_time).w	; reset timer
+		subq.b	#1,(v_ani0_frame).w	; next frame
+		andi.b	#7,(v_ani0_frame).w	; max frame is 7
+
+; Used for 8-frame rings and giant rings -- RetroKoH 8-Frame Rings Change
+Sync2:
+		subq.b	#1,(v_ani1_time).w	; decrement timer
+		bpl.s	Sync3				; if timer !=0, branch
+		move.b	#3,(v_ani1_time).w	; reset timer
+		addq.b	#1,(v_ani1_frame).w	; next frame
+		andi.b	#7,(v_ani1_frame).w	; max frame is 7
+
+; Used for SYZ Lights (Timing is already identical, no need for identical timers to run twice)
+Sync3:
+		subq.b	#1,(v_ani2_time).w
+		bpl.s	Sync4
+		move.b	#7,(v_ani2_time).w
+		addq.b	#1,(v_ani2_frame).w
+		cmpi.b	#6,(v_ani2_frame).w
+		blo.s	Sync4
+		clr.b	(v_ani2_frame).w
+
+; Used for bouncing rings and rings in the special stage -- RetroKoH 8-Frame Rings Change
+Sync4:
+		tst.b	(v_ani3_time).w
+		beq.s	LoadRingFrame
+		moveq	#0,d0
+		move.b	(v_ani3_time).w,d0
+		add.w	(v_ani3_buf).w,d0
+		move.w	d0,(v_ani3_buf).w
+		rol.w	#8,d0
+		andi.w	#7,d0
+		move.b	d0,(v_ani3_frame).w
+		subq.b	#1,(v_ani3_time).w
+
+; End of function SynchroAnimate
+; fallthrough
+; ---------------------------------------------------------------------------
+; Queue ring frame graphics loading
+; ---------------------------------------------------------------------------
+LoadRingFrame:
+	if ~~ActiveDeathSequence				; RetroKoH Active Death Sequence Mod
+		cmpi.b	#6,(v_player+obRoutine).w	; has Sonic just died?
+		bhs.s	RingFrame_End				; if yes, branch
+	endif
+
+		moveq	#0,d1				; Get ring frame offset for regular rings
+		move.b	(v_ani1_frame).w,d1
+		cmp.b	(v_DPLCframe1_buf).w,d1
+		beq.s	.chklostrings
+		move.b	d1,(v_DPLCframe1_buf).w
+		lsl.w	#7,d1				; Each ring frame takes $80 bytes, so multiply by $80
+		add.l	#Art_Ring,d1		; Queue a DMA transfer for this ring frame
+		move.w	#(ArtTile_Ring*tile_size),d2
+		move.w  #$80/2,d3
+		jsr		(QueueDMATransfer).w
+
+	.chklostrings:
+		moveq   #0,d1				; Get ring frame offset for lost rings
+		move.b  (v_ani3_frame).w,d1
+		cmp.b	(v_DPLCframe2_buf).w,d1
+		beq.s	RingFrame_End
+		move.b	d1,(v_DPLCframe2_buf).w
+		lsl.w   #7,d1				; Each ring frame takes $80 bytes, so multiply by $80
+		add.l   #Art_Ring,d1		; Queue a DMA transfer for this ring frame
+		move.w  #(ArtTile_LostRing*tile_size),d2
+		move.w  #$80/2,d3
+		jmp		(QueueDMATransfer).w
+
+RingFrame_End:
+		rts
+
+LoadSSRingFrame:
+		moveq	#0,d1				; Get ring frame offset for rings
+		move.b	(v_ani1_frame).w,d1
+		cmp.b	(v_DPLCframe1_buf).w,d1
+		beq.s	RingFrame_End
+		move.b	d1,(v_DPLCframe1_buf).w
+		lsl.w	#7,d1				; Each ring frame takes $80 bytes, so multiply by $80
+		add.l	#Art_Ring,d1		; Queue a DMA transfer for this ring frame
+		move.w	#(ArtTile_SS_Ring*tile_size),d2
+		move.w  #$80/2,d3
+		jmp		(QueueDMATransfer).w
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; End-of-act signpost pattern loading subroutine
+; No longer loads signpost art. Actually loads Hidden Points and Ring Flash
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+SignpostArtLoad:
+		tst.w	(v_debuguse).w		; is debug mode	being used?
+		bne.w	.exit				; if yes, branch
+		cmpi.b	#2,(v_act).w		; is act number 02 (act 3)?
+		beq.s	.exit				; if yes, branch
+
+		move.w	(v_screenposx).w,d0
+		move.w	(v_limitright).w,d1
+		subi.w	#$100,d1
+		cmp.w	d1,d0				; has Sonic reached the	edge of	the level?
+		blt.s	.exit				; if not, branch
+		tst.b	(f_timecount).w
+		beq.s	.exit
+		cmp.w	(v_limitleft).w,d1
+		beq.s	.exit
+		move.w	d1,(v_limitleft).w	; move left boundary to current screen position
+		moveq	#plcid_Signpost,d0
+		bra.w	NewPLC				; load signpost	patterns
+
+.exit:
+		rts	
+; End of function SignpostArtLoad
+
+; ===========================================================================
+Demo_GHZ:	binclude	"demodata/Intro - GHZ.bin"
+Demo_MZ:	binclude	"demodata/Intro - MZ.bin"
+Demo_SYZ:	binclude	"demodata/Intro - SYZ.bin"
+Demo_SS:	binclude	"demodata/Intro - Special Stage.bin"
+; ===========================================================================
+
+		include "_screens/Special Stage.asm"
+		include "_screens/Continue Screen.asm"
+
+		include	"_incObj/-- Continue Screen Elements.asm"
+		include	"_anim/Continue Screen Sonic.asm"
+
+		include "_screens/Ending.asm"
+
+		include	"_incObj/-- Ending Sequence Sonic.asm"
+		include "_anim/Ending Sequence Sonic.asm"
+		include	"_incObj/-- Ending Sequence Objects.asm"	; Emeralds and STH Logo
+
+		include "_screens/Credits.asm"
+
+		include "_anim/Try Again & End Eggman.asm"
+		include	"_incObj/-- End Screen Objects.asm"			; Try Again & End Eggman; Emeralds
+
+; ---------------------------------------------------------------------------
+; Ending sequence demos
+; ---------------------------------------------------------------------------
+Demo_EndGHZ1:	binclude	"demodata/Ending - GHZ1.bin"
+		even
+Demo_EndMZ:	binclude	"demodata/Ending - MZ.bin"
+		even
+Demo_EndSYZ:	binclude	"demodata/Ending - SYZ.bin"
+		even
+Demo_EndLZ:	binclude	"demodata/Ending - LZ.bin"
+		even
+Demo_EndSLZ:	binclude	"demodata/Ending - SLZ.bin"
+		even
+Demo_EndSBZ1:	binclude	"demodata/Ending - SBZ1.bin"
+		even
+Demo_EndSBZ2:	binclude	"demodata/Ending - SBZ2.bin"
+		even
+Demo_EndGHZ2:	binclude	"demodata/Ending - GHZ2.bin"
+		even
+; ===========================================================================
+
+		include	"_incObj/sub AnimateSprite.asm"		; Moved here to make every jmp use ().w address mode
+
+		include	"_inc/LevelSizeLoad & BgScrollSpeed.asm"
+		include	"_inc/DeformLayers.asm"
+		include "_inc/ProcessBGScroll.asm"
+		include "_inc/BGScrollSizes.asm"
+
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; sub_6886:
+LoadTilesAsYouMove_BGOnly:
+		lea	(vdp_control_port).l,a5
+		lea	(vdp_data_port).l,a6
+		lea	(v_bg1_scroll_flags).w,a2
+		lea	(v_bgscreenposx).w,a3
+		lea	(v_lvllayout+$80).w,a4		; MJ: Load address of layout BG
+		move.w	#$6000,d2
+		bsr.w	DrawBGScrollBlock1
+		lea	(v_bg2_scroll_flags).w,a2
+		lea	(v_bg2screenposx).w,a3
+		bra.w	DrawBGScrollBlock2
+; End of function sub_6886
+
+; ---------------------------------------------------------------------------
+; Subroutine to	display	correct	tiles as you move
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+LoadTilesAsYouMove:
+		lea	(vdp_control_port).l,a5
+		lea	(vdp_data_port).l,a6
+		; First, update the background
+		lea	(v_bg1_scroll_flags_dup).w,a2	; Scroll block 1 scroll flags
+		lea	(v_bgscreenposx_dup).w,a3		; Scroll block 1 X coordinate
+		lea	(v_lvllayout+$80).w,a4			; MJ: Load address of layout BG
+		move.w	#$6000,d2					; VRAM thing for selecting Plane B
+		bsr.w	DrawBGScrollBlock1
+		lea	(v_bg2_scroll_flags_dup).w,a2	; Scroll block 2 scroll flags
+		lea	(v_bg2screenposx_dup).w,a3		; Scroll block 2 X coordinate
+		bsr.w	DrawBGScrollBlock2
+		; REV01 added a third scroll block, though, technically,
+		; the RAM for it was already there in REV00
+		lea	(v_bg3_scroll_flags_dup).w,a2	; Scroll block 3 scroll flags
+		lea	(v_bg3screenposx_dup).w,a3		; Scroll block 3 X coordinate
+		bsr.w	DrawBGScrollBlock3
+		; Then, update the foreground
+		lea	(v_fg_scroll_flags_dup).w,a2	; Foreground scroll flags
+		lea	(v_screenposx_dup).w,a3			; Foreground X coordinate
+		lea	(v_lvllayout).w,a4				; MJ: Load address of layout
+		move.w	#$4000,d2					; VRAM thing for selecting Plane A
+		; The FG's update function is inlined here
+		tst.b	(a2)
+		beq.s	locret_6952					; If there are no flags set, nothing needs updating
+		bclr	#0,(a2)
+		beq.s	loc_6908
+		; Draw new tiles at the top
+		moveq	#-16,d4	; Y coordinate. Note that 16 is the size of a block in pixels
+		moveq	#-16,d5 ; X coordinate
+		bsr.w	Calc_VRAM_Pos
+		moveq	#-16,d4 ; Y coordinate
+		moveq	#-16,d5 ; X coordinate
+		bsr.w	DrawBlocks_LR
+
+loc_6908:
+		bclr	#1,(a2)
+		beq.s	loc_6922
+		; Draw new tiles at the bottom
+		move.w	#224,d4	; Start at bottom of the screen. Since this draws from top to bottom, we don't need 224+16
+		moveq	#-16,d5
+		bsr.w	Calc_VRAM_Pos
+		move.w	#224,d4
+		moveq	#-16,d5
+		bsr.w	DrawBlocks_LR
+
+loc_6922:
+		bclr	#2,(a2)
+		beq.s	loc_6938
+		; Draw new tiles on the left
+		moveq	#-16,d4
+		moveq	#-16,d5
+		bsr.w	Calc_VRAM_Pos
+		moveq	#-16,d4
+		moveq	#-16,d5
+		bsr.w	DrawBlocks_TB
+
+loc_6938:
+		bclr	#3,(a2)
+		beq.s	locret_6952
+		; Draw new tiles on the right
+		moveq	#-16,d4
+		move.w	#336,d5			; Was 320 -- Spirituinsanum top-right corner reloading glitch Fix
+		bsr.w	Calc_VRAM_Pos
+		moveq	#-16,d4
+		move.w	#336,d5			; Was 320 -- Spirituinsanum top-right corner reloading glitch Fix
+		bra.w	DrawBlocks_TB
+
+locret_6952:
+		rts	
+; End of function LoadTilesAsYouMove
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; sub_6954:
+DrawBGScrollBlock1:
+		tst.b	(a2)
+		beq.w	locret_69F2
+		bclr	#0,(a2)
+		beq.s	loc_6972
+		; Draw new tiles at the top
+		moveq	#-16,d4
+		moveq	#-16,d5
+		bsr.w	Calc_VRAM_Pos
+		moveq	#-16,d4
+		moveq	#-16,d5
+		bsr.w	DrawBlocks_LR
+
+loc_6972:
+		bclr	#1,(a2)
+		beq.s	loc_698E
+		; Draw new tiles at the top
+		move.w	#224,d4
+		moveq	#-16,d5
+		bsr.w	Calc_VRAM_Pos
+		move.w	#224,d4
+		moveq	#-16,d5
+		bsr.w	DrawBlocks_LR
+
+loc_698E:
+		bclr	#2,(a2)
+		beq.s	locj_6D56
+		; Draw new tiles on the left
+		moveq	#-16,d4
+		moveq	#-16,d5
+		bsr.w	Calc_VRAM_Pos
+		moveq	#-16,d4
+		moveq	#-16,d5
+		bsr.w	DrawBlocks_TB
+locj_6D56:
+
+		bclr	#3,(a2)
+		beq.s	locj_6D70
+		; Draw new tiles on the right
+		moveq	#-16,d4
+		move.w	#336,d5			; Was 320 -- Spirituinsanum top-right corner reloading glitch Fix
+		bsr.w	Calc_VRAM_Pos
+		moveq	#-16,d4
+		move.w	#336,d5			; Was 320 -- Spirituinsanum top-right corner reloading glitch Fix
+		bsr.w	DrawBlocks_TB
+locj_6D70:
+
+		bclr	#4,(a2)
+		beq.s	locj_6D88
+		; Draw entire row at the top
+		moveq	#-16,d4
+		moveq	#0,d5
+		bsr.w	Calc_VRAM_Pos_2
+		moveq	#-16,d4
+		moveq	#0,d5
+		moveq	#(512/16)-1,d6
+		bsr.w	DrawBlocks_LR_3
+locj_6D88:
+
+		bclr	#5,(a2)
+		beq.s	locret_69F2
+		; Draw entire row at the bottom
+		move.w	#224,d4
+		moveq	#0,d5
+		bsr.w	Calc_VRAM_Pos_2
+		move.w	#224,d4
+		moveq	#0,d5
+		moveq	#(512/16)-1,d6
+		bra.w	DrawBlocks_LR_3
+
+locret_69F2:
+		rts	
+; End of function DrawBGScrollBlock1
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; Essentially, this draws everything that isn't scroll block 1
+; sub_69F4:
+DrawBGScrollBlock2:
+		tst.b	(a2)
+		beq.w	locj_6DF2
+		cmpi.b	#id_SBZ,(v_zone).w
+		beq.w	Draw_SBz
+		bclr	#0,(a2)
+		beq.s	locj_6DD2
+		; Draw new tiles on the left
+		move.w	#224/2,d4	; Draw the bottom half of the screen
+		moveq	#-16,d5
+		bsr.w	Calc_VRAM_Pos
+		move.w	#224/2,d4
+		moveq	#-16,d5
+		moveq	#3-1,d6		; Draw three rows... could this be a repurposed version of the above unused code?
+		bsr.w	DrawBlocks_TB_2
+locj_6DD2:
+		bclr	#1,(a2)
+		beq.s	locj_6DF2
+		; Draw new tiles on the right
+		move.w	#224/2,d4
+		move.w	#320,d5
+		bsr.w	Calc_VRAM_Pos
+		move.w	#224/2,d4
+		move.w	#320,d5
+		moveq	#3-1,d6
+		bra.w	DrawBlocks_TB_2
+locj_6DF2:
+		rts
+;===============================================================================
+locj_6DF4:
+		dc.b $00,$00,$00,$00,$00,$06,$06,$06,$06,$06,$06,$06,$06,$06,$06,$04
+		dc.b $04,$04,$04,$04,$04,$04,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02
+		dc.b $02,$00						
+;===============================================================================
+Draw_SBz:
+		moveq	#-16,d4
+		bclr	#0,(a2)
+		bne.s	locj_6E28
+		bclr	#1,(a2)
+		beq.s	locj_6E72
+		move.w	#224,d4
+locj_6E28:
+		lea	(locj_6DF4+1).l,a0
+		move.w	(v_bgscreenposy).w,d0
+		add.w	d4,d0
+		andi.w	#$1F0,d0
+		lsr.w	#4,d0
+		move.b	(a0,d0.w),d0
+		lea	(locj_6FE4).l,a3
+		movea.w	(a3,d0.w),a3
+		beq.s	locj_6E5E
+		moveq	#-16,d5
+		movem.l	d4/d5,-(sp)
+		bsr.w	Calc_VRAM_Pos
+		movem.l	(sp)+,d4/d5
+		bsr.w	DrawBlocks_LR
+		bra.s	locj_6E72
+;===============================================================================
+locj_6E5E:
+		moveq	#0,d5
+		movem.l	d4/d5,-(sp)
+		bsr.w	Calc_VRAM_Pos_2
+		movem.l	(sp)+,d4/d5
+		moveq	#(512/16)-1,d6
+		bsr.w	DrawBlocks_LR_3
+locj_6E72:
+		tst.b	(a2)
+		bne.s	locj_6E78
+		rts
+;===============================================================================			
+locj_6E78:
+		moveq	#-16,d4
+		moveq	#-16,d5
+		move.b	(a2),d0
+		andi.b	#$A8,d0
+		beq.s	locj_6E8C
+		lsr.b	#1,d0
+		move.b	d0,(a2)
+		move.w	#320,d5
+locj_6E8C:
+		lea	(locj_6DF4).l,a0
+		move.w	(v_bgscreenposy).w,d0
+		andi.w	#$1F0,d0
+		lsr.w	#4,d0
+		lea	(a0,d0.w),a0
+		bra.w	locj_6FEC						
+;===============================================================================
+
+
+; locj_6EA4:
+DrawBGScrollBlock3:
+		tst.b	(a2)
+		beq.w	locj_6EF0
+		cmpi.b	#id_MZ,(v_zone).w
+		beq.w	Draw_Mz
+		bclr	#0,(a2)
+		beq.s	locj_6ED0
+		; Draw new tiles on the left
+		move.w	#$40,d4
+		moveq	#-16,d5
+		bsr.w	Calc_VRAM_Pos
+		move.w	#$40,d4
+		moveq	#-16,d5
+		moveq	#3-1,d6
+		bsr.w	DrawBlocks_TB_2
+locj_6ED0:
+		bclr	#1,(a2)
+		beq.s	locj_6EF0
+		; Draw new tiles on the right
+		move.w	#$40,d4
+		move.w	#320,d5
+		bsr.w	Calc_VRAM_Pos
+		move.w	#$40,d4
+		move.w	#320,d5
+		moveq	#3-1,d6
+		bra.w	DrawBlocks_TB_2
+locj_6EF0:
+		rts
+locj_6EF2:
+		dc.b $00,$00,$00,$00,$00,$00,$06,$06,$04,$04,$04,$04,$04,$04,$04,$04
+		dc.b $04,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02
+		dc.b $02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02
+		dc.b $02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02
+		dc.b $02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02
+		dc.b $02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02
+		dc.b $02,$00
+;===============================================================================
+Draw_Mz:
+		moveq	#-16,d4
+		bclr	#0,(a2)
+		bne.s	locj_6F66
+		bclr	#1,(a2)
+		beq.s	locj_6FAE
+		move.w	#224,d4
+locj_6F66:
+		lea	(locj_6EF2+1).l,a0
+		move.w	(v_bgscreenposy).w,d0
+		subi.w	#$200,d0
+		add.w	d4,d0
+		andi.w	#$7F0,d0
+		lsr.w	#4,d0
+		move.b	(a0,d0.w),d0
+		movea.w	locj_6FE4(pc,d0.w),a3
+		beq.s	locj_6F9A
+		moveq	#-16,d5
+		movem.l	d4/d5,-(sp)
+		bsr.w	Calc_VRAM_Pos
+		movem.l	(sp)+,d4/d5
+		bsr.w	DrawBlocks_LR
+		bra.s	locj_6FAE
+;===============================================================================
+locj_6F9A:
+		moveq	#0,d5
+		movem.l	d4/d5,-(sp)
+		bsr.w	Calc_VRAM_Pos_2
+		movem.l	(sp)+,d4/d5
+		moveq	#(512/16)-1,d6
+		bsr.w	DrawBlocks_LR_3
+locj_6FAE:
+		tst.b	(a2)
+		bne.s	locj_6FB4
+		rts
+;===============================================================================			
+locj_6FB4:
+		moveq	#-16,d4
+		moveq	#-16,d5
+		move.b	(a2),d0
+		andi.b	#$A8,d0
+		beq.s	locj_6FC8
+		lsr.b	#1,d0
+		move.b	d0,(a2)
+		move.w	#320,d5
+locj_6FC8:
+		lea	(locj_6EF2).l,a0
+		move.w	(v_bgscreenposy).w,d0
+		subi.w	#$200,d0
+		andi.w	#$7F0,d0
+		lsr.w	#4,d0
+		lea	(a0,d0.w),a0
+		bra.w	locj_6FEC
+;===============================================================================			
+locj_6FE4:
+		dc.w v_bgscreenposx_dup, v_bgscreenposx_dup, v_bg2screenposx_dup, v_bg3screenposx_dup
+locj_6FEC:
+		moveq	#((224+16+16)/16)-1,d6
+		move.l	#$800000,d7
+locj_6FF4:			
+		moveq	#0,d0
+		move.b	(a0)+,d0
+		btst	d0,(a2)
+		beq.s	locj_701C
+		movea.w	locj_6FE4(pc,d0.w),a3
+		movem.l	d4/d5/a0,-(sp)
+		movem.l	d4/d5,-(sp)
+		bsr.w	GetBlockData
+		movem.l	(sp)+,d4/d5
+		bsr.w	Calc_VRAM_Pos
+		bsr.w	DrawBlock
+		movem.l	(sp)+,d4/d5/a0
+locj_701C:
+		addi.w	#16,d4
+		dbf	d6,locj_6FF4
+		clr.b	(a2)
+		rts
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; Don't be fooled by the name: this function's for drawing from left to right
+; when the camera's moving up or down
+; DrawTiles_LR:
+DrawBlocks_LR:
+		; SpirituInsanum top-right corner reloading glitch fix: Removed the -1
+		moveq	#((320+16+16)/16),d6	; Draw the entire width of the screen + two extra columns
+; DrawTiles_LR_2:
+DrawBlocks_LR_2:
+		move.l	#$800000,d7	; Delta between rows of tiles
+		move.l	d0,d1
+
+.loop:
+		movem.l	d4-d5,-(sp)
+		bsr.w	GetBlockData
+		move.l	d1,d0
+		bsr.w	DrawBlock
+		addq.b	#4,d1		; Two tiles ahead
+		andi.b	#$7F,d1		; Wrap around row
+		movem.l	(sp)+,d4-d5
+		addi.w	#16,d5		; Move X coordinate one block ahead
+		dbf	d6,.loop
+		rts
+; End of function DrawBlocks_LR
+
+; DrawTiles_LR_3:
+DrawBlocks_LR_3:
+		move.l	#$800000,d7
+		move.l	d0,d1
+
+.loop:
+		movem.l	d4-d5,-(sp)
+		bsr.w	GetBlockData_2
+		move.l	d1,d0
+		bsr.w	DrawBlock
+		addq.b	#4,d1
+		andi.b	#$7F,d1
+		movem.l	(sp)+,d4-d5
+		addi.w	#16,d5
+		dbf	d6,.loop
+		rts	
+; End of function DrawBlocks_LR_3
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; Don't be fooled by the name: this function's for drawing from top to bottom
+; when the camera's moving left or right
+; DrawTiles_TB:
+DrawBlocks_TB:
+		moveq	#((224+16+16)/16)-1,d6	; Draw the entire height of the screen + two extra rows
+; DrawTiles_TB_2:
+DrawBlocks_TB_2:
+		move.l	#$800000,d7	; Delta between rows of tiles
+		move.l	d0,d1
+
+.loop:
+		movem.l	d4-d5,-(sp)
+		bsr.w	GetBlockData
+		move.l	d1,d0
+		bsr.w	DrawBlock
+		addi.w	#$100,d1	; Two rows ahead
+		andi.w	#$FFF,d1	; Wrap around plane
+		movem.l	(sp)+,d4-d5
+		addi.w	#16,d4		; Move X coordinate one block ahead
+		dbf	d6,.loop
+		rts	
+; End of function DrawBlocks_TB_2
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; Draws a block's worth of tiles
+; Parameters:
+; a0 = Pointer to block metadata (block index and X/Y flip)
+; a1 = Pointer to block
+; a5 = Pointer to VDP command port
+; a6 = Pointer to VDP data port
+; d0 = VRAM command to access plane
+; d2 = VRAM plane A/B specifier
+; d7 = Plane row delta
+; DrawTiles:
+DrawBlock:
+		or.w	d2,d0	; OR in that plane A/B specifier to the VRAM command
+		swap	d0
+		btst	#3,(a0)	; Check Y-flip bit	; MJ: checking bit 3 not 4 (Flip)
+		bne.s	DrawFlipY
+		btst	#2,(a0)	; Check X-flip bit	; MJ: checking bit 2 not 3 (Flip)
+		bne.s	DrawFlipX
+		move.l	d0,(a5)
+		move.l	(a1)+,(a6)	; Write top two tiles
+		add.l	d7,d0		; Next row
+		move.l	d0,(a5)
+		move.l	(a1)+,(a6)	; Write bottom two tiles
+		rts	
+; ===========================================================================
+
+DrawFlipX:
+		move.l	d0,(a5)
+		move.l	(a1)+,d4
+		eori.l	#$8000800,d4	; Invert X-flip bits of each tile
+		swap	d4		; Swap the tiles around
+		move.l	d4,(a6)		; Write top two tiles
+		add.l	d7,d0		; Next row
+		move.l	d0,(a5)
+		move.l	(a1)+,d4
+		eori.l	#$8000800,d4
+		swap	d4
+		move.l	d4,(a6)		; Write bottom two tiles
+		rts	
+; ===========================================================================
+
+DrawFlipY:
+		btst	#2,(a0)		; MJ: checking bit 2 not 3 (Flip)
+		bne.s	DrawFlipXY
+		move.l	d0,(a5)
+		move.l	(a1)+,d5
+		move.l	(a1)+,d4
+		eori.l	#$10001000,d4
+		move.l	d4,(a6)
+		add.l	d7,d0
+		move.l	d0,(a5)
+		eori.l	#$10001000,d5
+		move.l	d5,(a6)
+		rts	
+; ===========================================================================
+
+DrawFlipXY:
+		move.l	d0,(a5)
+		move.l	(a1)+,d5
+		move.l	(a1)+,d4
+		eori.l	#$18001800,d4
+		swap	d4
+		move.l	d4,(a6)
+		add.l	d7,d0
+		move.l	d0,(a5)
+		eori.l	#$18001800,d5
+		swap	d5
+		move.l	d5,(a6)
+		rts	
+; End of function DrawBlocks
+
+; ===========================================================================
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; Gets address of block at a certain coordinate
+; Parameters:
+; a4 = Pointer to level layout
+; d4 = Relative Y coordinate
+; d5 = Relative X coordinate
+; Returns:
+; a0 = Address of block metadata
+; a1 = Address of block
+; DrawBlocks:
+GetBlockData:
+		add.w	(a3),d5		; MJ: load X position to d5
+GetBlockData_2:
+		add.w	4(a3),d4	; MJ: load Y position to d4
+
+	if BlocksInROM=1	;Mercury Blocks In ROM
+		movea.l	(v_16x16).l,a1
+	else
+		lea	(v_16x16).w,a1	; MJ: load Block's location
+	endif	;end Blocks In ROM
+
+		; Turn Y coordinate into index into level layout
+		move.w	d4,d3		; MJ: copy Y position to d3
+		andi.w	#$780,d3	; MJ: get within 780 (Not 380) (E00 pixels (not 700)) in multiples of 80
+		; Turn X coordinate into index into level layout
+		lsr.w	#3,d5		; MJ: divide X position by 8
+		move.w	d5,d0		; MJ: copy to d0
+		lsr.w	#4,d0		; MJ: divide by 10 (Not 20)
+		andi.w	#$7F,d0		; MJ: get within 7F
+		; Get chunk from level layout
+		lsl.w	#1,d3		; MJ: multiply by 2 (So it skips the BG)
+		add.w	d3,d0		; MJ: add calc'd Y pos
+
+	if ChunksInROM=1	;Mercury Chunks In ROM
+		moveq	#0,d3
+	else
+		moveq	#-1,d3		; MJ: prepare FFFF in d3
+	endif	;Chunks In ROM
+
+		move.b	(a4,d0.w),d3	; MJ: collect correct chunk ID from layout
+		; Turn chunk ID into index into chunk table
+		andi.w	#$FF,d3		; MJ: keep within FF
+		lsl.w	#7,d3		; MJ: multiply by 80
+		; Turn Y coordinate into index into chunk
+		andi.w	#$70,d4		; MJ: keep Y pos within 80 pixels
+		; Turn X coordinate into index into chunk
+		andi.w	#$E,d5		; MJ: keep X pos within 10
+		; Get block metadata from chunk
+		add.w	d4,d3		; MJ: add calc'd Y pos to ror'd d3
+		add.w	d5,d3		; MJ: add calc'd X pos to ror'd d3
+
+	if ChunksInROM=1	;Mercury Chunks In ROM
+		add.l	(v_128x128).l,d3
+	endif	;Chunks In ROM
+
+		movea.l	d3,a0		; MJ: set address (Chunk to read)
+		move.w	(a0),d3
+		; Turn block ID into address
+		andi.w	#$3FF,d3
+		lsl.w	#3,d3
+		adda.w	d3,a1
+
+locret_6C1E:
+		rts	
+; End of function GetBlockData
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; Produces a VRAM plane access command from coordinates
+; Parameters:
+; d4 = Relative Y coordinate
+; d5 = Relative X coordinate
+; Returns VDP command in d0
+Calc_VRAM_Pos:
+		add.w	(a3),d5
+Calc_VRAM_Pos_2:
+		add.w	4(a3),d4
+		; Floor the coordinates to the nearest pair of tiles (the size of a block).
+		; Also note that this wraps the value to the size of the plane:
+		; The plane is 64*8 wide, so wrap at $100, and it's 32*8 tall, so wrap at $200
+		andi.w	#$F0,d4
+		andi.w	#$1F0,d5
+		; Transform the adjusted coordinates into a VDP command
+		lsl.w	#4,d4
+		lsr.w	#2,d5
+		add.w	d5,d4
+		moveq	#3,d0	; Highest bits of plane VRAM address
+		swap	d0
+		move.w	d4,d0
+		rts	
+; End of function Calc_VRAM_Pos
+
+; ---------------------------------------------------------------------------
+; Subroutine to	load tiles as soon as the level	appears
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+LoadTilesFromStart:
+		lea	(vdp_control_port).l,a5
+		lea	(vdp_data_port).l,a6
+		lea	(v_screenposx).w,a3
+		lea	(v_lvllayout).w,a4
+		move.w	#$4000,d2
+		bsr.s	DrawChunks
+		lea	(v_bgscreenposx).w,a3
+		lea	(v_lvllayout+$80).w,a4		; MJ: Load address of layout BG
+		move.w	#$6000,d2
+		tst.b	(v_zone).w
+		beq.w	Draw_GHz_Bg
+		cmpi.b	#id_MZ,(v_zone).w
+		beq.w	Draw_Mz_Bg
+		cmpi.w	#(id_SBZ<<8)+0,(v_zone).w
+		beq.w	Draw_SBz_Bg
+		cmpi.b	#id_EndZ,(v_zone).w
+		beq.w	Draw_GHz_Bg
+; End of function LoadTilesFromStart
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+DrawChunks:
+		moveq	#-16,d4
+		moveq	#((224+16+16)/16)-1,d6
+
+.loop:
+		movem.l	d4-d6,-(sp)
+		moveq	#0,d5
+		move.w	d4,d1
+		bsr.w	Calc_VRAM_Pos
+		move.w	d1,d4
+		moveq	#0,d5
+		moveq	#(512/16)-1,d6
+		bsr.w	DrawBlocks_LR_2
+		movem.l	(sp)+,d4-d6
+		addi.w	#16,d4
+		dbf	d6,.loop
+		rts	
+; End of function DrawChunks
+
+Draw_GHz_Bg:
+		moveq	#0,d4
+		moveq	#((224+16+16)/16)-1,d6
+locj_7224:			
+		movem.l	d4-d6,-(sp)
+		lea	(locj_724a).l,a0
+		move.w	(v_bgscreenposy).w,d0
+		add.w	d4,d0
+		andi.w	#$F0,d0
+		bsr.w	locj_72Ba
+		movem.l	(sp)+,d4-d6
+		addi.w	#16,d4
+		dbf	d6,locj_7224
+		rts
+locj_724a:
+		dc.b $00,$00,$00,$00,$06,$06,$06,$04,$04,$04,$00,$00,$00,$00,$00,$00
+;-------------------------------------------------------------------------------
+Draw_Mz_Bg:;locj_725a:
+		moveq	#-16,d4
+		moveq	#((224+16+16)/16)-1,d6
+locj_725E:			
+		movem.l	d4-d6,-(sp)
+		lea	(locj_6EF2+1).l,a0
+		move.w	(v_bgscreenposy).w,d0
+		subi.w	#$200,d0
+		add.w	d4,d0
+		andi.w	#$7F0,d0
+		bsr.w	locj_72Ba
+		movem.l	(sp)+,d4-d6
+		addi.w	#16,d4
+		dbf	d6,locj_725E
+		rts
+;-------------------------------------------------------------------------------
+Draw_SBz_Bg:;locj_7288:
+		moveq	#-16,d4
+		moveq	#((224+16+16)/16)-1,d6
+locj_728C:			
+		movem.l	d4-d6,-(sp)
+		lea	(locj_6DF4+1).l,a0
+		move.w	(v_bgscreenposy).w,d0
+		add.w	d4,d0
+		andi.w	#$1F0,d0
+		bsr.w	locj_72Ba
+		movem.l	(sp)+,d4-d6
+		addi.w	#16,d4
+		dbf	d6,locj_728C
+		rts
+;-------------------------------------------------------------------------------
+locj_72B2:
+		dc.w v_bgscreenposx, v_bgscreenposx, v_bg2screenposx, v_bg3screenposx
+locj_72Ba:
+		lsr.w	#4,d0
+		move.b	(a0,d0.w),d0
+		movea.w	locj_72B2(pc,d0.w),a3
+		beq.s	locj_72da
+		moveq	#-16,d5
+		movem.l	d4/d5,-(sp)
+		bsr.w	Calc_VRAM_Pos
+		movem.l	(sp)+,d4/d5
+		bsr.w	DrawBlocks_LR
+		bra.s	locj_72EE
+locj_72da:
+		moveq	#0,d5
+		movem.l	d4/d5,-(sp)
+		bsr.w	Calc_VRAM_Pos_2
+		movem.l	(sp)+,d4/d5
+		moveq	#(512/16)-1,d6
+		bra.w	DrawBlocks_LR_3
+locj_72EE:
+		rts
+
+; ---------------------------------------------------------------------------
+; Subroutine to load level art and data
+; Clownacy Level Art Loading + Filter's Optimized Level Data Loader
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+LevelDataLoad:
+		moveq	#0,d0
+		move.w	(v_levelheader_id).w,d0		; load previously stored level header ID -- RetroKoH
+		lea		(LevelHeaders).l,a2			; a2 = LevelHeaders address
+		adda.w	d0,a2						; a2 = LevelHeaders + zone offset (HAME: Replace lea instruction)
+		move.l	a2,-(sp)					; store LevelHeader location for future use (Data Load)
+
+		move.l	(a2)+,d0					; d0 = 1st longword of data that a2 points to, (zone's first PLC ID and art address).
+
+	if SkipLevelArtLoad
+		tst.b	(f_deathflag).w				; are we restarting from death?
+		bne		LevelDataLoad_2				; if yes, don't load level art
+	endif
+
+	; The auto increment was pointless as a2 is overwritten later, and nothing reads from a2 before then
+		andi.l	#$FFFFFF,d0					; Filter out the high byte, which contains the first PLC ID, leaving the address of the zone's art in d0
+		movea.l	d0,a0						; a0 = address of the zone's art (SOURCE)
+		lea		(v_ram_start).l,a1			; a1 = StartOfRAM (in this context, an art buffer) (DESTINATION)
+		bsr.w	KosDec						; Decompress a0 to a1 (Switch to Comper compression??)
+
+	; Move a word of a1 to d3, note that a1 doesn't exactly contain the address of v_128x128/StartOfRAM anymore, after KosDec, a1 now contains v_128x128/StartOfRAM + the size of the file decompressed to it, d3 now contains the length of the file that was decompressed
+		move.w	a1,d3
+		move.w	d3,d7						; Move d3 to d7, for use in seperate calculations
+		andi.w	#$FFF,d3					; Remove the high nibble of the high byte of the length of decompressed file, this nibble is how many $1000 bytes the decompressed art is
+		lsr.w	#1,d3						; Half the value of 'length of decompressed file', d3 becomes the 'DMA transfer length'
+		rol.w	#4,d7						; Rotate (left) length of decompressed file by one nibble
+		andi.w	#$F,d7						; Only keep the low nibble of low byte (the same one filtered out of d3 above), this nibble is how many $1000 bytes the decompressed art is
+ 
+.loop:
+		move.w	d7,d2						; Move d7 to d2, note that the ahead dbf removes 1 byte from d7 each time it loops, meaning that the following calculations will have different results each time
+		moveq	#12,d0
+		lsl.w	d0,d2						; Shift (left) d2 by $C, making it high nibble of the high byte, d2 is now the size of the decompressed file rounded down to the nearest $1000 bytes, d2 becomes the 'destination address'
+		move.l	#$FFFFFF,d1					; Fill d1 with $FF
+		move.w	d2,d1						; Move d2 to d1, overwriting the last word of $FF's with d2, this turns d1 into 'StartOfRAM'+'However many $1000 bytes the decompressed art is', d1 becomes the 'source address'
+		jsr		(QueueDMATransfer).w		; Use d1, d2, and d3 to locate the decompressed art and ready for transfer to VRAM
+		move.w	d7,-(sp)					; Store d7 in the Stack
+		move.b	#$C,(v_vbla_routine).w
+		bsr.w	WaitForVBla
+		bsr.w	RunPLC
+		move.w	(sp)+,d7					; Restore d7 from the Stack
+		move.w	#$800,d3					; Force the DMA transfer length to be $1000/2 (the first cycle is dynamic because the art's DMA'd backwards)
+		dbf		d7,.loop					; Loop for each $1000 bytes the decompressed art is
+; fallthrough (We keep the next label purely for the QuickRestart mod)
+
+LevelDataLoad_2:
+	if BlocksInROM	;Mercury Blocks In ROM
+		move.l	(a2)+,(v_16x16).l			; store the ROM address for the block mappings
+		andi.l	#$FFFFFF,(v_16x16).l
+	else
+		movea.l	(a2)+,a0
+		lea		(v_16x16).w,a1				; RAM address for 16x16 mappings
+		clr.w	d0
+		bsr.w	EniDec
+	endif
+
+	if ChunksInROM	;Mercury Chunks In ROM
+		move.l	(a2)+,(v_128x128).l			; store the ROM address for the chunk mappings
+	else
+		movea.l	(a2)+,a0
+		lea		(v_128x128&$FFFFFF).l,a1	; RAM address for 128x128 mappings
+		bsr.w	KosDec
+	endif
+
+		bsr.w	LevelLayoutLoad
+
+	; Load Level Palette
+		move.b	(a2),d0						; load palette ID byte
+	
+; We won't use the NewSBZ3LevelArt toggle here, because the LZ Palette
+; is always overwritten in Scrap Brain 3
+		cmpi.w	#(id_LZ<<8)+3,(v_zone).w	; is level SBZ3 (LZ4) ?
+		bne.s	.notSBZ3Pal					; if not, branch
+		moveq	#palid_SBZ3,d0				; use SBZ3 palette
+		bra.s	.loadpal					; load the exact SBZ3 palette ID
+
+.notSBZ3Pal:
+		cmpi.b	#id_SBZ,(v_zone).w			; is this Scrap Brain?
+		bne.s	.normalpal					; if not, branch
+		cmpi.w	#(id_SBZ<<8)+1,(v_zone).w	; is level SBZ2?
+		beq.s	.isSBZorFZ					; if yes, branch
+		cmpi.w	#(id_SBZ<<8)+2,(v_zone).w	; is level FZ?
+		bne.s	.normalpal					; if not, branch
+
+.isSBZorFZ:
+	if DynamicPalettes
+		moveq	#palid_SBZ2,d0				; use SBZ2/FZ palette
+		bra.s	.loadpal
+
+.normalpal:
+		add.b	(v_act).w,d0				; set palette based on act
+	else
+		moveq	#palid_SBZ2,d0				; use SBZ2/FZ palette
+.normalpal:
+	endif
+
+.loadpal:
+		bsr.w	PalLoad_Fade				; load palette (based on d0)
+		movea.l	(sp)+,a2
+		addq.w	#4,a2						; read number for 2nd PLC
+
+		cmpi.w	#End_Header,(v_levelheader_id).w	; check for ending, since 0 now points to GHZ
+		beq.s	.skipPLC					; don't load PLCs here
+
+		moveq	#0,d0
+		move.b	(a2),d0						; get 2nd level PLC index
+		bra.w	AddLevelPLC					; load pattern load cues
+
+.skipPLC:
+		rts	
+; End of function LevelDataLoad
+
+; ---------------------------------------------------------------------------
+; Level	layout loading subroutine -- Modified to use longword pointers
+; ---------------------------------------------------------------------------
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+LevelLayoutLoad:
+		move.w	(v_zone).w,d0
+		ror.b	#2,d0				; lsl.b	#6,d0 > Filter Optimized Shifting
+		lsr.w	#4,d0
+		lea		(Level_Index).l,a0
+		movea.l	(a0,d0.w),a0		; for longword pointers - RetroKoH
+		;adda.w	(a0,d0.w),a0		; for wordlength pointers
+		lea		(v_lvllayout).w,a1
+		bra.w	KosDec				; MJ: decompress layout
+; End of function LevelLayoutLoad
+
+		include	"_inc/DynamicLevelEvents.asm"
+
+		include	"_incObj/11 Bridge.asm"
+
+; ---------------------------------------------------------------------------
+; Platform subroutine
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+PlatformObject:
+		lea		(v_player).w,a1
+		tst.w	obVelY(a1)	; is Sonic moving up/jumping?
+		bmi.w	Plat_Exit	; if yes, branch
+
+;		perform x-axis range check
+		move.w	obX(a1),d0
+		sub.w	obX(a0),d0
+		add.w	d1,d0
+		bmi.w	Plat_Exit
+		add.w	d1,d1
+		cmp.w	d1,d0
+		bhs.w	Plat_Exit
+
+Plat_NoXCheck:
+		move.w	obY(a0),d0
+		subq.w	#8,d0
+
+Platform3:
+;		perform y-axis range check
+		move.w	obY(a1),d2
+		move.b	obHeight(a1),d1
+		ext.w	d1
+		add.w	d2,d1
+		addq.w	#4,d1
+		sub.w	d1,d0
+		bhi.w	Plat_Exit
+		cmpi.w	#-$10,d0
+		blo.w	Plat_Exit
+
+		tst.b	obCtrlLock(a1)		; are collisions disabled for Sonic?
+		bmi.w	Plat_Exit			; if yes, branch
+		cmpi.b	#6,obRoutine(a1)	; is Sonic dead?
+		bhs.w	Plat_Exit			; If yes, branch
+		tst.w	(v_debuguse).w		; is debug mode being used?
+		bne.w	Plat_Exit			; if yes, branch
+		add.w	d0,d2
+		addq.w	#3,d2
+		move.w	d2,obY(a1)
+		addq.b	#2,obRoutine(a0)
+
+loc_74AE:
+		btst	#staOnObj,obStatus(a1)
+		beq.s	loc_74DC
+		movea.w	obPlatformAddr(a1),a2	; a2 = object being stood upon (RetroKoH obPlatform SST mod)
+		bclr	#staSonicOnObj,obStatus(a2)
+		clr.b	ob2ndRout(a2)
+		cmpi.b	#4,obRoutine(a2)
+		bne.s	loc_74DC
+		subq.b	#2,obRoutine(a2)
+
+loc_74DC:
+		move.w	a0,obPlatformAddr(a1)
+		clr.b	obAngle(a1)
+		clr.w	obVelY(a1)
+		move.w	obVelX(a1),obInertia(a1)
+		btst	#staAir,obStatus(a1)
+		beq.s	loc_7512
+		move.l	a0,-(sp)
+		movea.l	a1,a0
+		jsr		(Sonic_ResetOnFloor).l
+		movea.l	(sp)+,a0
+
+loc_7512:
+		bset	#staOnObj,obStatus(a1)
+		bset	#staSonicOnObj,obStatus(a0)
+
+Plat_Exit:
+		rts	
+; End of function PlatformObject
+
+; ---------------------------------------------------------------------------
+; Sloped platform subroutine (GHZ collapsing ledges and SLZ seesaws)
+; ---------------------------------------------------------------------------
+
+SlopeObject:
+		lea	(v_player).w,a1
+		tst.w	obVelY(a1)
+		bmi.w	Plat_Exit
+		move.w	obX(a1),d0
+		sub.w	obX(a0),d0
+		add.w	d1,d0
+		bmi.s	Plat_Exit
+		add.w	d1,d1
+		cmp.w	d1,d0
+		bhs.s	Plat_Exit
+		btst	#renXFlip,obRender(a0)	; is object's sprite flipped horizontally?
+		beq.s	loc_754A				; if not, branch
+		not.w	d0
+		add.w	d1,d0
+
+loc_754A:
+		lsr.w	#1,d0
+		moveq	#0,d3
+		move.b	(a2,d0.w),d3
+		move.w	obY(a0),d0
+		sub.w	d3,d0
+		bra.w	Platform3
+; End of function SlopeObject
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+Swing_Solid:
+		lea	(v_player).w,a1
+		tst.w	obVelY(a1)
+		bmi.w	Plat_Exit
+		move.w	obX(a1),d0
+		sub.w	obX(a0),d0
+		add.w	d1,d0
+		bmi.w	Plat_Exit
+		add.w	d1,d1
+		cmp.w	d1,d0
+		bhs.w	Plat_Exit
+		move.w	obY(a0),d0
+		sub.w	d3,d0
+		bra.w	Platform3
+; End of function Obj15_Solid
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine allowing Sonic to walk or jump off	a platform
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+ExitPlatform:
+		move.w	d1,d2
+
+ExitPlatform2:
+		add.w	d2,d2
+		lea		(v_player).w,a1
+		btst	#staAir,obStatus(a1)		; Is Sonic in the air?
+		bne.s	loc_75E0					; if yes, branch and clear bits
+		move.w	obX(a1),d0
+		sub.w	obX(a0),d0
+		add.w	d1,d0
+		bmi.s	loc_75E0
+		cmp.w	d2,d0
+		blo.s	locret_75F2
+
+loc_75E0:
+		bclr	#staOnObj,obStatus(a1)		; Clear Sonic's obObj bit
+		move.b	#2,obRoutine(a0)
+		bclr	#staSonicOnObj,obStatus(a0)	; Clear the object's standing bit
+
+locret_75F2:
+		rts	
+; End of function ExitPlatform
+; ===========================================================================
+
+		include	"_incObj/15 Swinging Platforms.asm"
+		include	"_incObj/14 GHZ Swinging Ball.asm"
+
+; ---------------------------------------------------------------------------
+; Subroutine to	change Sonic's position with a platform
+; ---------------------------------------------------------------------------
+
+MvSonicOnPtfm:
+		lea		(v_player).w,a1
+		move.w	obY(a0),d0
+		sub.w	d3,d0
+		bra.s	MvSonic2
+; End of function MvSonicOnPtfm
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	change Sonic's position with a platform
+; ---------------------------------------------------------------------------
+
+MvSonicOnPtfm2:
+		lea		(v_player).w,a1
+		move.w	obY(a0),d0
+		subi.w	#9,d0				; Sonic 2 uses a value stored to d3 instead of #9 (likely to account for Tails)
+
+MvSonic2:
+		tst.b	obCtrlLock(a1)		; are collisions disabled for Sonic?
+		bmi.s	locret_7B62			; if yes, branch
+		cmpi.b	#6,obRoutine(a1)	; is Sonic dead?
+		bhs.s	locret_7B62			; if yes, branch
+		tst.w	(v_debuguse).w		; is debug mode being used?
+		bne.s	locret_7B62			; if yes, branch
+		moveq	#0,d1
+		move.b	obHeight(a1),d1
+		sub.w	d1,d0
+		move.w	d0,obY(a1)
+		sub.w	obX(a0),d2
+		sub.w	d2,obX(a1)
+		move.w	obX(a1),d2			; copy for below
+
+	; RetroKoH Move Shields with Sonic
+; NOTE: I don't apply this to invincibiliity for two reasons:
+; 1. It'd be a bit too complicated to apply to the main position, AND all of its subsprites.
+; 2. With the trailing effect, it's not any sort of noticeable issue to have it lag behind slightly.
+		lea		(v_shieldobj).w,a2
+		tst.l	obAddr(a2)
+		beq.s	.noShield
+	; First, check to adjust for balancing
+		move.w	d2,d3				; copy x-pos to d3 for later
+		move.w	#$A,d1
+		move.b	obStatus(a2),d4		; copy shield's status bit
+
+	if CDBalancing
+		cmpi.b	#aniID_Balance2,obAnim(a1)
+		beq.s	.shift
+		cmpi.b	#aniID_Balance3,obAnim(a1)
+		bne.s	.noshift
+		bchg	#staFacing,d4
+		move.w	#4,d1
+	else	
+		cmpi.b	#aniID_Balance,obAnim(a1)
+		bne.s	.noshift
+	endif
+
+	.shift:
+		sub.w	d1,d2
+		btst	#staFlipX,d4	; X-Flip sprite bit
+		beq.s	.noshift
+		add.w	d1,d1
+		add.w	d1,d2
+	.noshift:
+
+	; Finally, apply position
+		move.w	d2,obX(a2)
+		move.w	d0,obY(a2)
+		move.w	d3,d2		; return original x-pos to d2
+	; Move Shields with Sonic End
+	
+.noShield:
+	if SpinDashEnabled==1
+	; RetroKoH Move Spindash dust with Sonic
+		lea		(v_playerdust).w,a2
+		cmpi.b	#1,obAnim(a2)
+		bne.s	locret_7B62
+		move.w	d2,obX(a2)
+		move.w	d0,obY(a2)
+	endif
+
+locret_7B62:
+		rts	
+; End of function MvSonicOnPtfm2
+; ===========================================================================
+		
+		include	"_incObj/17 Spiked Pole Helix.asm"
+
+		include	"_incObj/18 Platforms.asm"
+
+		include	"_incObj/19 Giant Ball.asm"
+
+		include	"_incObj/1A Collapsing Ledge (part 1).asm"
+		include	"_incObj/53 Collapsing Floors.asm"
+
+; ---------------------------------------------------------------------------
+; Subroutine to	make a platform collapse (GHZ ledge [Obj1A] and floors [Obj53])
+; ---------------------------------------------------------------------------
+
+CollapseObject:
+		moveq	#0,d0
+		move.b	obFrame(a0),d0
+		add.w	d0,d0
+		movea.l	obMap(a0),a3
+		adda.w	(a3,d0.w),a3
+		; S2 BuildSprites
+	; This is actually where we set the number of fragments to be created.
+	; The original game set it in the object code itself.
+		move.w	(a3)+,d1						; amount of pieces the frame consists of
+		subq.w	#2,d1							; set iterator based on piece count, and decrement for the first part created
+		; S2 BuildSprites end
+		bset	#renRawMap,obRender(a0)			; fragment is a single sprite part
+		_move.l	obAddr(a0),d2					; ++DeltaW change
+		move.b	obRender(a0),d3					; ++DeltaW change
+		move.w	obGfx(a0),d4					; ++DeltaW addition
+		move.w	obPriority(a0),d5				; ++DeltaW addition
+		move.b	obDispWid(a0),d6				; ++DeltaW addition
+
+	; RetroKoH Mass Object Load Optimization; Built off of Spirituinsanum's Ring Loss Optimization
+	; Init the first fragment right away (which is already created)
+		move.b	#6,obRoutine(a0)
+		move.l	a3,obMap(a0)					; Set appropriate mapping
+		move.b	(a4)+,obLedge_WaitTime(a0)
+
+	; Here we begin what's replacing SingleObjLoad.
+	; Slight improvement by Malachi
+		lea		(v_lvlobjspace-object_size).w,a1
+		move.w	#v_lvlobjcount,d0
+
+.loop:
+	; REMOVE FindFreeObj. It's the routine that causes such slowdown
+		lea		object_size(a1),a1
+		tst.l	obAddr(a1)					; is object RAM	slot empty?
+		dbeq	d0,.loop					; Branch correction again.
+		bne.s	.endloop					; We're moving this line here.
+
+.loadfrag:
+	; Create fragment object
+		move.b	#6,obRoutine(a1)
+		_move.l	d2,obAddr(a1)						; Obj1A or Obj53
+		addq.w	#6,a3							; Set to next mapping.
+		move.l	a3,obMap(a1)					; Set appropriate mapping
+		move.b	d3,obRender(a1)					; Set render flags accordingly
+		move.w	obX(a0),obX(a1)					; match position
+		move.w	obY(a0),obY(a1)
+		move.w	d4,obGfx(a1)
+		move.w	d5,obPriority(a1)				; RetroKoH/Devon S3K+ Priority Manager
+		move.b	d6,obDispWid(a1)
+		move.b	(a4)+,obLedge_WaitTime(a1)
+		bsr.w	DisplaySprite1
+		subq.w	#1,d0							; account for the slot just used
+		bmi.s	.endloop						; stop if there are no slots left to scan
+		dbf		d1,.loop						; repeat for number of fragments (space permitting)
+
+.endloop:
+	; Mass Object Load Optimization End
+		bsr.w	DisplaySprite
+		move.w	#sfx_Collapse,d0
+		jmp		(QueueSound2).w			; play collapsing sound
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Sloped platform subroutine (GHZ collapsing ledges, MZ platforms, and SLZ Seesaws)
+; ---------------------------------------------------------------------------
+
+SlopeObject2:
+		lea		(v_player).w,a1
+		btst	#staOnObj,obStatus(a1)
+		beq.s	locret_856E
+		move.w	obX(a1),d0
+		sub.w	obX(a0),d0
+		add.w	d1,d0
+		lsr.w	#1,d0
+		btst	#renXFlip,obRender(a0)	; is object's sprite flipped horizontally?
+		beq.s	loc_854E				; if not, branch
+		not.w	d0
+		add.w	d1,d0
+
+loc_854E:
+		moveq	#0,d1
+		move.b	(a2,d0.w),d1
+		move.w	obY(a0),d0
+		sub.w	d1,d0
+		moveq	#0,d1
+		move.b	obHeight(a1),d1
+		sub.w	d1,d0
+		move.w	d0,obY(a1)
+		sub.w	obX(a0),d2
+		sub.w	d2,obX(a1)
+
+locret_856E:
+		rts	
+; End of function SlopeObject2
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Collision data for GHZ collapsing ledge
+; ---------------------------------------------------------------------------
+Ledge_SlopeData:
+		binclude	"misc/GHZ Collapsing Ledge Heightmap.bin"
+		even
+
+		include	"_incObj/1C Scenery.asm"
+
+		include	"_incObj/1D Unused Switch.asm"
+
+		include	"_incObj/2A SBZ Small Door.asm"
+		include	"_anim/SBZ Small Door.asm"
+
+		include	"_anim/Ball Hog.asm"
+		include	"_incObj/1E Ball Hog.asm"
+
+		include	"_incObj/-- Explosions.asm"
+
+		include	"_incObj/28 Animals.asm"
+		include	"_incObj/-- Points.asm"
+
+		include	"_incObj/1F Crabmeat.asm"
+		include	"_anim/Crabmeat.asm"
+
+		include	"_incObj/22 Buzz Bomber.asm"
+		include	"_anim/Buzz Bomber.asm"
+		include	"_anim/Buzz Bomber Missile.asm"
+
+		include	"_incObj/25 Rings.asm"
+		include	"_incObj/4B Giant Ring.asm"
+
+		include	"_anim/Rings.asm"
+dplcTiles := Art_BigRing		; MainMemory 128k Boundary Check for DPLCs
+		include "_maps/Giant Ring - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+		include	"_incObj/26 Monitor.asm"
+		include	"_incObj/26 Monitor (Contents sub-object).asm"
+		include	"_anim/Monitor.asm"
+
+dplcTiles := Art_TitleSonic		; MainMemory 128k Boundary Check for DPLCs
+		include	"_maps/Title Screen Sonic - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+		include	"_incObj/-- Title Screen Objects.asm"
+		include	"_anim/Title Screen Sonic.asm"
+		include	"_anim/Press Start and TM.asm"
+
+		include	"_incObj/2B Chopper.asm"
+
+		include	"_incObj/2C Jaws.asm"
+		include	"_anim/Jaws.asm"
+
+		include	"_incObj/2D Burrobot.asm"
+		include	"_anim/Burrobot.asm"
+
+
+		include	"_incObj/2F MZ Large Grassy Platforms.asm"
+		include	"_incObj/-- Burning Grass.asm"
+		include	"_anim/Burning Grass.asm"
+		include	"_incObj/2E MZ Sinking Grassy Platforms.asm"
+
+		include	"_incObj/30 MZ Large Green Glass Blocks.asm"
+
+		include	"_incObj/31 Chained Stompers.asm"
+		include	"_incObj/45 Sideways Stomper.asm"
+
+		include	"_incObj/32 Button.asm"
+
+		include	"_incObj/33 Pushable Blocks.asm"
+
+		include	"_incObj/-- Title Cards.asm"
+		include	"_incObj/-- Game Over.asm"
+		include	"_incObj/-- Got Through Card.asm"
+		include	"_incObj/-- Special Stage Results.asm"
+
+		include	"_incObj/36 Spikes.asm"
+
+		include	"_incObj/3B Purple Rock.asm"
+		include	"_incObj/49 Waterfall Sound.asm"
+
+		include	"_incObj/3C Smashable Wall.asm"
+
+		include	"_incObj/sub SmashObject.asm"
+
+; ===========================================================================
+; Smashed block	fragment speeds
+;
+Smash_FragSpd1:	dc.w $400, -$500	; x-move speed,	y-move speed
+		dc.w $600, -$100
+		dc.w $600, $100
+		dc.w $400, $500
+		dc.w $600, -$600
+		dc.w $800, -$200
+		dc.w $800, $200
+		dc.w $600, $600
+
+Smash_FragSpd2:	dc.w -$600, -$600
+		dc.w -$800, -$200
+		dc.w -$800, $200
+		dc.w -$600, $600
+		dc.w -$400, -$500
+		dc.w -$600, -$100
+		dc.w -$600, $100
+		dc.w -$400, $500
+
+; ---------------------------------------------------------------------------
+; Object code execution subroutine
+; ---------------------------------------------------------------------------
+
+ExecuteObjects:
+		lea		(v_objspace).w,a0			; set address for object RAM
+		moveq	#v_allobjcount,d7
+
+	if ~~ActiveDeathSequence				; RetroKoH Active Death Sequence Mod
+		cmpi.b	#6,(v_player+obRoutine).w	; has Sonic just died?
+		bhs.s	ObjectsDisplayOnly			; if yes, branch
+	endif
+
+; Uses longwords instead of byte IDs. We clear out obRender from the OSTs pulled
+RunObject:
+		move.l	#$FFFFFF,d0					; load bitmask for object addresses to remove obRender
+		and.l	obAddr(a0),d0				; load object address from RAM
+		beq.s	.next_object				; branch if 0
+		movea.l	d0,a1
+		jsr		(a1)						; run the object's code directly
+
+	.next_object:
+		lea		object_size(a0),a0			; next object
+		dbf		d7,RunObject
+		rts	
+; ===========================================================================
+
+; Special section for Special Stage (since we only ever use two objects here)
+SpecialObjects:
+		moveq	#1,d7						; only running the first two objects
+		lea		(v_player).w,a0				; start with Sonic
+		bra.s	RunObject					; we will follow up with the debug object
+; ===========================================================================
+
+; The following only runs if objects are meant to freeze when Sonic dies.
+	if ~~ActiveDeathSequence				; RetroKoH Active Death Sequence Mod
+ObjectsDisplayOnly:
+	; RHS Drowning Fix
+		cmpi.b	#$A,(v_player+obRoutine).w	; Has Sonic drowned?
+		beq.s	RunObject					; If so, run objects a little longer
+	; Drowning Fix End
+		moveq	#v_rsvobjcount,d7			; Run through reserved obj space (before level objects)
+		bsr.s	RunObject
+		moveq	#v_lvlobjcount,d7			; Run through level obj space
+
+	.display:
+		move.l	#$FFFFFF,d0					; load bitmask for object addresses to remove obRender
+		and.l	obAddr(a0),d0				; load object address from RAM
+		beq.s	.next_object				; if there's no object, branch
+		tst.b	obRender(a0)				; was the object displayed on the previous frame?
+		bpl.s	.next_object				; if not, skip it
+
+	; If this is a multi-sprite object, then we cannot use its 'priority'
+	; value to display it as it's being used for coordinate data.
+	; This fix is applied from s2disasm.
+		pea		.next_object(pc)			; continue the display-only loop after queuing the sprite
+		btst	#renMultiDraw,obRender(a0)	; is this a multi-sprite object?
+		beq.w	DisplaySprite				; if not, display using the object's 'priority' value.
+		move.w	#priority4,d0				; use priority 4 for multi-sprite objects
+		bra.w	DisplaySprite2
+
+	.next_object:
+		lea		object_size(a0),a0			; next level object
+		dbf		d7,.display
+		rts
+	endif
+; End of function ExecuteObjects
+; ===========================================================================
+
+		include	"_incObj/sub SpeedToPos.asm"
+		include	"_incObj/sub DisplaySprite.asm"
+		include	"_incObj/sub DeleteObject.asm"
+
+		include "_inc/BuildSprites.asm"
+
+		include "_inc/Rings Manager.asm"
+		include "_inc/BuildHUD.asm"
+		include	"_incObj/sub ChkObjectVisible.asm"
+
+		include "_inc/Object Manager.asm"
+
+		include	"_incObj/sub FindFreeObj.asm"
+		include	"_incObj/41 Springs.asm"
+		include	"_anim/Springs.asm"
+
+		include	"_incObj/42 Newtron.asm"
+		include	"_anim/Newtron.asm"
+
+		include	"_incObj/43 Roller.asm"
+		include	"_anim/Roller.asm"
+
+		include	"_incObj/44 GHZ Edge Walls.asm"
+
+		include	"_incObj/13 Fire Ball Maker.asm"	; Also contains fire balls
+		include	"_anim/Fireballs.asm"
+		include	"_incObj/-- Boss (MZ) Fire.asm"		; Moved to enable short addressing w/ animation
+
+		include	"_incObj/6D Flamethrower.asm"
+		include	"_anim/Flamethrower.asm"
+
+		include	"_incObj/46 MZ Bricks.asm"
+
+		include	"_incObj/12 Light.asm"
+
+		include	"_incObj/47 Bumper.asm"
+		include	"_anim/Bumper.asm"
+
+		include	"_incObj/0D Signpost.asm" ; includes "GotThroughAct" subroutine
+		include	"_anim/Signpost.asm"
+
+dplcTiles := Art_Signpost		; MainMemory 128k Boundary Check for DPLCs
+	switch UpdatedSignposts
+	case 2
+		include	"_maps/Signpost - Hybrid - DPLCs.asm"
+	case 1
+		include	"_maps/Signpost - CD - DPLCs.asm"
+	elsecase
+		include	"_maps/Signpost - DPLCs.asm"
+	endcase
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+		include	"_incObj/4C Lava Geyser Maker.asm"
+		include	"_incObj/4E Wall of Lava.asm"
+
+		include	"_anim/Lava Geyser.asm"
+		include	"_anim/Wall of Lava.asm"
+
+		include "_incObj/4F Splats.asm"
+
+		include	"_incObj/40 Moto Bug.asm"
+		include	"_anim/Moto Bug.asm"
+
+		include "_incObj/sub RememberState.asm"
+
+		include	"_incObj/50 Yadrin.asm"
+		include	"_anim/Yadrin.asm"
+
+		include	"_incObj/sub SolidObject.asm"
+
+		include	"_incObj/51 Smashable Green Block.asm"
+
+		include	"_incObj/52 Moving Blocks.asm"
+
+		include	"_incObj/55 Basaran.asm"
+		include	"_anim/Basaran.asm"
+
+		include	"_incObj/3D LZ Vertical Door.asm"
+		include	"_incObj/3F LZ Large Horizontal Door.asm"
+		include	"_incObj/56 SYZ Floating Blocks.asm"
+		include	"_incObj/5C SLZ Rotating Block Contraption.asm"
+
+		include	"_incObj/57 LZ Chained Spikeball.asm"
+		include "_incObj/4D SYZ Spikeballs.asm"
+
+		include	"_incObj/58 Big Spiked Ball.asm"
+
+		include	"_incObj/59 SLZ Elevators.asm"
+
+		include	"_incObj/5A SLZ Circling Platform.asm"
+
+		include	"_incObj/5B Staircase.asm"
+
+		include	"_incObj/-- Pylon.asm"
+
+		include	"_incObj/-- Water Surface.asm"
+
+		include	"_incObj/0B Pole that Breaks.asm"
+
+		include	"_incObj/0C Flapping Door.asm"
+		include	"_anim/Flapping Door.asm"
+
+		include	"_incObj/71 Invisible Barriers.asm"
+
+		include	"_incObj/5D Fan.asm"
+
+		include	"_incObj/5E Seesaw.asm"
+
+		include	"_incObj/5F Bomb Enemy.asm"
+		include	"_anim/Bomb Enemy.asm"
+
+		include	"_incObj/60 Orbinaut.asm"
+		include	"_anim/Orbinaut.asm"
+
+		include	"_incObj/16 Harpoon.asm"
+		include	"_anim/Harpoon.asm"
+
+		include	"_incObj/61 LZ Blocks.asm"				; formerly sub 30
+		include	"_incObj/48 LZ Rising Platform.asm"		; formerly sub 13
+		include	"_incObj/4A LZ Cork.asm"				; formerly sub 27
+		include	"_incObj/62 Gargoyle.asm"
+		include	"_incObj/63 LZ Conveyor.asm"
+		include	"_incObj/64 Bubbles.asm"
+		include	"_anim/Bubbles.asm"
+		include	"_incObj/65 Waterfalls.asm"
+		include	"_anim/Waterfalls.asm"
+
+	if SuperMod
+		include "_incObj/-- Super Sonic Stars.asm"
+	endif
+
+	if (SpinDashEnabled|SkidDustEnabled)
+		include "_incObj/-- Effects.asm"	; Skid Dust and/or Spindash Dust
+
+dplcTiles := Art_Effects		; MainMemory 128k Boundary Check for DPLCs
+		include	"_maps/Effects - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+		include "_anim/Effects.asm"
+	endif
+
+		include "_incObj/-- Sonic.asm"
+
+dplcTiles := Art_Sonic			; MainMemory 128k Boundary Check for DPLCs
+		include	"_maps/Sonic - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+	if SuperMod
+dplcTiles := Art_SuperSonic		; MainMemory 128k Boundary Check for DPLCs
+		include	"_maps/Super Sonic - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+	endif
+
+		include "_incObj/sub ApplySpeedSettings.asm"
+
+		include	"_anim/Drowning Countdown.asm"
+		include	"_incObj/-- Drowning Countdown.asm"
+
+		include	"_incObj/-- Shield.asm"
+		include	"_incObj/-- Invincibility.asm"						; Split from Shields (RetroKoH)
+
+		include	"_incObj/03 Collision Switcher.asm"
+		include "_incObj/04 Auto Roll Tag.asm"						; Backported from Sonic 2
+
+		include	"_incObj/-- Water Splash.asm"
+		include	"_anim/Water Splash.asm"
+
+		include	"_anim/Shields.asm"
+dplcTiles := Art_Shield			; MainMemory 128k Boundary Check for DPLCs
+	; Ensure that this check works w/ both art files
+		include "_maps/Shield and Invincibility - DPLCs.asm"		; RetroKoH VRAM Overhaul
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+	if InstashieldEnabled
+			include "_maps/Shield - Insta.asm"
+dplcTiles := Art_Insta			; MainMemory 128k Boundary Check for DPLCs
+			include "_maps/Shield - Insta - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+	endif
+
+	if ShieldsMode
+
+			include "_maps/Shield - Flame.asm"
+dplcTiles := Art_Shield_F		; MainMemory 128k Boundary Check for DPLCs
+			include "_maps/Shield - Flame - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+			include "_maps/Shield - Bubble.asm"
+dplcTiles := Art_Shield_B		; MainMemory 128k Boundary Check for DPLCs
+			include "_maps/Shield - Bubble - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+			include "_maps/Shield - Lightning.asm"
+dplcTiles := Art_Shield_L		; MainMemory 128k Boundary Check for DPLCs
+	; Ensure that this check works w/ both art files
+			include "_maps/Shield - Lightning - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+	endif
+
+; ---------------------------------------------------------------------------
+; Keeping these together in isolation for now
+
+		include	"_incObj/sub Sonic AnglePos.asm"
+		include	"_incObj/sub FindNearestTile.asm"
+		include	"_incObj/sub FindFloor.asm"
+		include	"_incObj/sub FindWall.asm"
+; ---------------------------------------------------------------------------
+		
+		include "_incObj/-- Goggles.asm"
+dplcTiles := Art_Goggles		; MainMemory 128k Boundary Check for DPLCs
+		include "_maps/Goggles - DPLCs.asm"
+dplcTiles := 0					; 128k Boundary Check for DPLCs End
+
+; ---------------------------------------------------------------------------
+; This subroutine takes 'raw' bitmap-like collision block data as input and
+; converts it into the proper collision arrays (ColArray and ColArray2).
+; Pointers to said raw data are dummied out.
+; Curiously, an example of the original 'raw' data that this was intended
+; to process can be found in the J2ME version, in a file called 'blkcol.bct'.
+; ---------------------------------------------------------------------------
+
+RawColBlocks		equ CollArray1
+ConvRowColBlocks	equ CollArray1
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+ConvertCollisionArray:
+		rts	
+; ---------------------------------------------------------------------------
+		; The raw format stores the collision data column by column for the normal collision array.
+		; This makes a copy of the data, but stored row by row, for the rotated collision array.
+		lea	(RawColBlocks).l,a1	; Source location of raw collision block data
+		lea	(ConvRowColBlocks).l,a2	; Destinatation location for row-converted collision block data
+
+		move.w	#$100-1,d3		; Number of blocks in collision data
+
+.blockLoop:
+		moveq	#16,d5			; Start on the 16th bit (the leftmost pixel)
+
+		move.w	#16-1,d2		; Width of a block in pixels
+
+.columnLoop:
+		moveq	#0,d4
+
+		move.w	#16-1,d1		; Height of a block in pixels
+
+.rowLoop:
+		move.w	(a1)+,d0		; Get row of collision bits
+		lsr.l	d5,d0			; Push the selected bit of this row into the 'eXtend' flag
+		addx.w	d4,d4			; Shift d4 to the left, and insert the selected bit into bit 0
+		dbf	d1,.rowLoop		; Loop for each row of pixels in a block
+
+		move.w	d4,(a2)+		; Store column of collision bits
+		suba.w	#2*16,a1		; Back to the start of the block
+		subq.w	#1,d5			; Get next bit in the row
+		dbf	d2,.columnLoop		; Loop for each column of pixels in a block
+
+		adda.w	#2*16,a1		; Next block
+		dbf	d3,.blockLoop		; Loop for each block in the raw collision block data
+
+		; This then converts the collision data into the final collision arrays
+		lea	(ConvRowColBlocks).l,a1
+		lea	(CollArray2).l,a2	; Convert the row-converted collision block data into final rotated collision array
+		bsr.s	.convertArray
+		lea	(RawColBlocks).l,a1
+		lea	(CollArray1).l,a2	; Convert the raw collision block data into final normal collision array
+
+
+.convertArray:
+		move.w	#$1000-1,d3		; Size of the collision array
+
+.processLoop:
+		moveq	#0,d2
+		move.w	#$F,d1
+		move.w	(a1)+,d0		; Get current column of collision pixels
+		beq.s	.noCollision		; Branch if there's no collision in this column
+		bmi.s	.topPixelSolid		; Branch if top pixel of collision is solid
+
+	; Here we count, starting from the bottom, how many pixels tall
+	; the collision in this column is.
+.processColumnLoop1:
+		lsr.w	#1,d0
+		bhs.s	.pixelNotSolid1
+		addq.b	#1,d2
+
+.pixelNotSolid1:
+		dbf	d1,.processColumnLoop1
+
+		bra.s	.columnProcessed
+; ===========================================================================
+
+.topPixelSolid:
+		cmpi.w	#$FFFF,d0		; Is entire column solid?
+		beq.s	.entireColumnSolid	; Branch if so
+
+	; Here we count, starting from the top, how many pixels tall
+	; the collision in this column is (the resulting number is negative).
+.processColumnLoop2:
+		lsl.w	#1,d0
+		bhs.s	.pixelNotSolid2
+		subq.b	#1,d2
+
+.pixelNotSolid2:
+		dbf	d1,.processColumnLoop2
+
+		bra.s	.columnProcessed
+; ===========================================================================
+
+.entireColumnSolid:
+		move.w	#$10,d0
+
+.noCollision:
+		move.w	d0,d2
+
+.columnProcessed:
+		move.b	d2,(a2)+		; Store column collision height
+		dbf	d3,.processLoop
+
+		rts	
+
+; End of function ConvertCollisionArray
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+Sonic_WalkSpeed:
+		move.l	#v_collision1&$FFFFFF,(v_collindex).w	; MJ: load first collision data location
+		cmpi.b	#$C,(v_top_solid_bit).w					; MJ: is second collision set to be used?
+		beq.s	.first									; MJ: if not, branch
+		move.l	#v_collision2&$FFFFFF,(v_collindex).w	; MJ: load second collision data location
+.first:
+		move.b	(v_lrb_solid_bit).w,d5					; MJ: load L/R/B soldity bit
+		move.l	obX(a0),d3
+		move.l	obY(a0),d2
+		move.w	obVelX(a0),d1
+		ext.l	d1
+		asl.l	#8,d1
+		add.l	d1,d3
+		move.w	obVelY(a0),d1
+		ext.l	d1
+		asl.l	#8,d1
+		add.l	d1,d2
+		swap	d2
+		swap	d3
+		move.b	d0,(v_anglebuffer_right).w
+		move.b	d0,(v_anglebuffer_left).w
+		move.b	d0,d1
+		addi.b	#$20,d0
+		bpl.s	loc_14D1A
+		move.b	d1,d0
+		bpl.s	loc_14D14
+		subq.b	#1,d0
+
+loc_14D14:
+		addi.b	#$20,d0
+		bra.s	loc_14D24
+; ===========================================================================
+
+loc_14D1A:
+		move.b	d1,d0
+		bpl.s	loc_14D20
+		addq.b	#1,d0
+
+loc_14D20:
+		addi.b	#$1F,d0
+
+loc_14D24:
+		andi.b	#$C0,d0
+		beq.w	loc_14DF0
+		cmpi.b	#$80,d0
+		beq.w	loc_14F7C
+		andi.b	#$38,d1
+		bne.s	loc_14D3C
+		addq.w	#8,d2
+	; Ralakimus Rolling Push Sensor Fix
+		btst	#staSpin,obStatus(a0)	; Is Sonic rolling?
+		beq.s	loc_14D3C				; If not, branch
+		subq.w	#5,d2					; If so, move push sensor up a bit
+	; Rolling Push Sensor Fix End
+
+loc_14D3C:
+		cmpi.b	#$40,d0
+		beq.w	loc_1504A
+		bra.w	loc_14EBC
+; End of function Sonic_WalkSpeed
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+Sonic_CalcHeadRoom:
+		move.l	#v_collision1&$FFFFFF,(v_collindex).w	; MJ: load first collision data location
+		cmpi.b	#$C,(v_top_solid_bit).w					; MJ: is second collision set to be used?
+		beq.s	.first									; MJ: if not, branch
+		move.l	#v_collision2&$FFFFFF,(v_collindex).w	; MJ: load second collision data location
+.first:
+		move.b	(v_lrb_solid_bit).w,d5					; MJ: load L/R/B soldity bit
+		move.b	d0,(v_anglebuffer_right).w
+		move.b	d0,(v_anglebuffer_left).w
+		addi.b	#$20,d0
+		andi.b	#$C0,d0
+		cmpi.b	#$40,d0
+		beq.w	loc_14FD6
+		cmpi.b	#$80,d0
+		beq.w	Sonic_CheckCeilingDist
+		cmpi.b	#$C0,d0
+		beq.w	sub_14E50
+
+; End of function Sonic_CalcHeadRoom
+
+; ---------------------------------------------------------------------------
+; Subroutine to	make Sonic land	on the floor after jumping
+; ---------------------------------------------------------------------------
+
+Sonic_HitFloor:
+		move.l	#v_collision1&$FFFFFF,(v_collindex).w	; MJ: load first collision data location
+		cmpi.b	#$C,(v_top_solid_bit).w					; MJ: is second collision set to be used?
+		beq.s	.first									; MJ: if not, branch
+		move.l	#v_collision2&$FFFFFF,(v_collindex).w	; MJ: load second collision data location
+
+	.first:
+		move.b	(v_top_solid_bit).w,d5					; MJ: load L/R/B soldity bit
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		add.w	d0,d2
+		move.b	obWidth(a0),d0
+		ext.w	d0
+		add.w	d0,d3
+		lea	(v_anglebuffer_right).w,a4
+		movea.w	#$10,a3
+		clr.w	d6
+		bsr.w	FindFloor_Player	; MJ: check solidity
+		move.w	d1,-(sp)
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		add.w	d0,d2
+		move.b	obWidth(a0),d0
+		ext.w	d0
+		sub.w	d0,d3
+		lea	(v_anglebuffer_left).w,a4
+		movea.w	#$10,a3
+		clr.w	d6
+		bsr.w	FindFloor_Player	; MJ: check solidity
+		move.w	(sp)+,d0
+		clr.b	d2
+
+loc_14DD0:
+		move.b	(v_anglebuffer_left).w,d3
+		cmp.w	d0,d1
+		ble.s	loc_14DDE
+		move.b	(v_anglebuffer_right).w,d3
+		exg	d0,d1
+
+loc_14DDE:
+		btst	#0,d3
+		beq.s	locret_14DE6
+		move.b	d2,d3
+
+locret_14DE6:
+		rts	
+
+; End of function Sonic_HitFloor
+
+; ===========================================================================
+
+loc_14DF0:
+		addi.w	#$A,d2
+		lea	(v_anglebuffer_right).w,a4
+		movea.w	#$10,a3
+		clr.w	d6
+		bsr.w	FindFloor_Player	; MJ: check solidity
+		clr.b	d2
+
+loc_14E0A:
+		move.b	(v_anglebuffer_right).w,d3
+		btst	#0,d3
+		beq.s	locret_14E16
+		move.b	d2,d3
+
+locret_14E16:
+		rts	
+
+		include	"_incObj/sub ObjFloorDist.asm"
+
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+sub_14E50:
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obWidth(a0),d0
+		ext.w	d0
+		sub.w	d0,d2
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		add.w	d0,d3
+		lea	(v_anglebuffer_right).w,a4
+		movea.w	#$10,a3
+		clr.w	d6
+		bsr.w	FindWall	; MJ: check solidity
+		move.w	d1,-(sp)
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obWidth(a0),d0
+		ext.w	d0
+		add.w	d0,d2
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		add.w	d0,d3
+		lea	(v_anglebuffer_left).w,a4
+		movea.w	#$10,a3
+		clr.w	d6
+		bsr.w	FindWall	; MJ: check solidity
+		move.w	(sp)+,d0
+		move.b	#-$40,d2
+		bra.w	loc_14DD0
+
+; End of function sub_14E50
+
+; ---------------------------------------------------------------------------
+; Subroutine to	stop Sonic when	he jumps at a wall to his right
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+Sonic_CheckRightWallDist: ;sub_14EB4:
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+
+loc_14EBC:
+		addi.w	#$A,d3
+		lea		(v_anglebuffer_right).w,a4
+		movea.w	#$10,a3
+		clr.w	d6
+		bsr.w	FindWall	; MJ: check solidity
+		move.b	#-$40,d2
+		bra.w	loc_14E0A
+
+; End of function Sonic_CheckRightWallDist
+
+; ---------------------------------------------------------------------------
+; Subroutine to	detect when an object hits a wall to its right
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+ObjHitWallRight:
+		add.w	obX(a0),d3
+		move.w	obY(a0),d2
+		lea	(v_anglebuffer_right).w,a4
+		clr.b	(a4)
+		movea.w	#$10,a3
+		clr.w	d6
+		moveq	#$D,d5		; MJ: set solid type to check
+		bsr.w	FindWall	; MJ: check solidity
+		move.b	(v_anglebuffer_right).w,d3
+		btst	#0,d3
+		beq.s	locret_14F06
+		move.b	#-$40,d3
+
+locret_14F06:
+		rts	
+
+; End of function ObjHitWallRight
+
+; ---------------------------------------------------------------------------
+; Subroutine preventing	Sonic from running on walls and	ceilings when he
+; touches them
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+Sonic_CheckCeilingDist: ;Sonic_DontRunOnWalls:
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		sub.w	d0,d2
+		eori.w	#$F,d2
+		move.b	obWidth(a0),d0
+		ext.w	d0
+		add.w	d0,d3
+		lea	(v_anglebuffer_right).w,a4
+		movea.w	#-$10,a3
+		move.w	#$800,d6	; MJ: $1000/2
+		bsr.w	FindFloor_Player	; MJ: check solidity
+		move.w	d1,-(sp)
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		sub.w	d0,d2
+		eori.w	#$F,d2
+		move.b	obWidth(a0),d0
+		ext.w	d0
+		sub.w	d0,d3
+		lea	(v_anglebuffer_left).w,a4
+		movea.w	#-$10,a3
+		move.w	#$800,d6	; MJ: $1000/2
+		bsr.w	FindFloor_Player	; MJ: check solidity
+		move.w	(sp)+,d0
+		move.b	#-$80,d2
+		bra.w	loc_14DD0
+; End of function Sonic_DontRunOnWalls
+
+; ===========================================================================
+
+; Called by Sonic_WalkSpeed
+loc_14F7C:
+		subi.w	#$A,d2
+		eori.w	#$F,d2
+		lea	(v_anglebuffer_right).w,a4
+		movea.w	#-$10,a3
+		move.w	#$800,d6	; MJ: $1000/2
+		bsr.w	FindFloor_Player	; MJ: check solidity
+		move.b	#-$80,d2
+		bra.w	loc_14E0A
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+ObjHitCeiling:
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		sub.w	d0,d2
+		eori.w	#$F,d2
+		lea	(v_anglebuffer_right).w,a4
+		movea.w	#-$10,a3
+		move.w	#$800,d6	; MJ: $1000/2
+		moveq	#$D,d5		; MJ: set solid type to check
+		bsr.w	FindFloor	; MJ: check solidity
+		move.b	(v_anglebuffer_right).w,d3
+		btst	#0,d3
+		beq.s	locret_14FD4
+		move.b	#-$80,d3
+
+locret_14FD4:
+		rts	
+; End of function ObjHitCeiling
+
+; ===========================================================================
+
+loc_14FD6:
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obWidth(a0),d0
+		ext.w	d0
+		sub.w	d0,d2
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		sub.w	d0,d3
+		eori.w	#$F,d3
+		lea	(v_anglebuffer_right).w,a4
+		movea.w	#-$10,a3
+		move.w	#$400,d6	; MJ: $800/2
+		bsr.w	FindWall	; MJ: check solidity
+		move.w	d1,-(sp)
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+		moveq	#0,d0
+		move.b	obWidth(a0),d0
+		ext.w	d0
+		add.w	d0,d2
+		move.b	obHeight(a0),d0
+		ext.w	d0
+		sub.w	d0,d3
+		eori.w	#$F,d3
+		lea	(v_anglebuffer_left).w,a4
+		movea.w	#-$10,a3
+		move.w	#$400,d6	; MJ: $800/2
+		bsr.w	FindWall	; MJ: check solidity
+		move.w	(sp)+,d0
+		move.b	#$40,d2
+		bra.w	loc_14DD0
+
+; ---------------------------------------------------------------------------
+; Subroutine to	stop Sonic when	he jumps at a wall to his left
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+Sonic_CheckLeftWallDist:	;Sonic_HitWall:
+		move.w	obY(a0),d2
+		move.w	obX(a0),d3
+
+loc_1504A:
+		subi.w	#$A,d3
+		eori.w	#$F,d3
+		lea		(v_anglebuffer_right).w,a4
+		movea.w	#-$10,a3
+		move.w	#$400,d6	; MJ: $800/2
+		bsr.w	FindWall	; MJ: check solidity
+		move.b	#$40,d2
+		bra.w	loc_14E0A
+; End of function Sonic_HitWall
+
+; ---------------------------------------------------------------------------
+; Subroutine to	detect when an object hits a wall to its left
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+ObjHitWallLeft:
+		add.w	obX(a0),d3
+		move.w	obY(a0),d2
+		eori.w	#$F,d3		; added instruction to fix engine bug
+		lea		(v_anglebuffer_right).w,a4
+		clr.b	(a4)
+		movea.w	#-$10,a3
+		move.w	#$400,d6	; MJ: $800/2
+		moveq	#$D,d5		; MJ: set solid type to check
+		bsr.w	FindWall	; MJ: check solidity
+		move.b	(v_anglebuffer_right).w,d3
+		btst	#0,d3
+		beq.s	locret_15098
+		move.b	#$40,d3
+
+locret_15098:
+		rts	
+; End of function ObjHitWallLeft
+
+; ===========================================================================
+
+		include	"_incObj/66 Rotating Junction.asm"
+
+		include	"_incObj/67 Running Disc.asm"
+
+		include	"_incObj/68 Conveyor Belt.asm"
+		include	"_incObj/69 SBZ Spinning Platforms.asm"
+		include	"_anim/SBZ Spinning Platforms.asm"
+		include	"_incObj/73 SBZ Trapdoor.asm"				; split from Obj69
+		include	"_anim/SBZ Trapdoor.asm"
+
+		include	"_incObj/6A Saws and Pizza Cutters.asm"
+
+	; These were once one object
+		include	"_incObj/6B SBZ Stomper.asm"
+		include "_incObj/7A SBZ Metal Sliding Bar.asm"
+		include	"_incObj/7F SBZ3 Large Sliding Platform.asm"
+
+		include	"_incObj/6C SBZ Vanishing Platforms.asm"
+		include	"_anim/SBZ Vanishing Platforms.asm"
+
+		include	"_incObj/6E Electrocuter.asm"
+		include	"_anim/Electrocuter.asm"
+
+		include	"_incObj/6F SBZ Spin Platform Conveyor.asm"
+		include	"_anim/SBZ Spin Platform Conveyor.asm"
+
+		include	"_incObj/70 Girder Block.asm"
+
+		include	"_incObj/72 Teleporter.asm"
+
+		include	"_incObj/78 Caterkiller.asm"
+		include	"_anim/Caterkiller.asm"
+
+		include	"_incObj/79 Lamppost.asm"
+
+		include	"_incObj/7D Hidden Bonuses.asm"
+
+		include	"_incObj/-- Credits Text.asm"
+
+; ---------------------------------------------------------------------------
+; Defeated boss	subroutine
+; ---------------------------------------------------------------------------
+
+BossDefeated:
+		move.b	(v_vbla_byte).w,d0
+		andi.b	#7,d0
+		bne.s	locret_178A2
+		jsr		(FindFreeObj).l
+		bne.s	locret_178A2
+		_move.l	#ExplosionBomb,obAddr(a1)	; load explosion object
+		move.w	obX(a0),obX(a1)
+		move.w	obY(a0),obY(a1)
+		jsr		(RandomNumber).w
+		move.w	d0,d1
+		moveq	#0,d1
+		move.b	d0,d1
+		lsr.b	#2,d1
+		subi.w	#$20,d1
+		add.w	d1,obX(a1)
+		lsr.w	#8,d0
+		lsr.b	#3,d0
+		add.w	d0,obY(a1)
+
+locret_178A2:
+		rts	
+; End of function BossDefeated
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	move a boss
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+BossMove:
+	; DeltaW Optimized Object Movement
+		movem.w	obVelX(a0),d0/d2		; load horizontal speed (d0) and vertical speed (d2)
+		lsl.l	#8,d0					; multiply by $100 (combine ext and asl to become lsl)
+		add.l	d0,obBoss_BufferX(a0)	; apply to stored x-axis position
+		lsl.l	#8,d2					; multiply by $100 (combine ext and asl to become lsl)
+		add.l	d2,obBoss_BufferY(a0)	; apply to stored y-axis position
+		rts
+; End of function BossMove
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	make a boss flash white
+; ---------------------------------------------------------------------------
+
+; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+
+BossFlash:
+		lea		(v_palette+$22).w,a1	; load 2nd palette, 2nd entry
+		moveq	#0,d0					; move 0 (black) to d0
+		tst.w	(a1)					; is this palette color black?
+		bne.s	.notBlack				; if not, it's white. Branch ahead.
+		move.w	#cWhite,d0				; move 0EEE (white) to d0
+
+	.notBlack:
+		move.w	d0,(a1)					; load colour stored in	d0
+		subq.b	#1,obBoss_FlashFrames(a0)	; decrement number of times to flash
+		bne.s	.stillFlashing
+		move.b	#colEnemy,obColType(a0)	; reset collision after flashing
+
+	.stillFlashing:
+		rts	
+; End of function BossFlash
+; ===========================================================================
+
+	; Zone bosses
+		include	"_incObj/-- Boss - Green Hill.asm"
+		include	"_incObj/-- Boss (GHZ) Swinging Ball.asm"
+		include	"_incObj/-- Boss - Marble.asm"
+		include	"_incObj/-- Boss - Spring Yard.asm"
+		include	"_incObj/-- Boss (SYZ) Blocks.asm"
+		include	"_incObj/-- Boss - Labyrinth.asm"
+		include	"_incObj/-- Boss - Star Light.asm"
+		include	"_incObj/-- Boss (SLZ) Spikeball.asm"
+
+	; Sub-Objects
+		include "_maps/Boss Face - DPLCs.asm"
+		include "_incObj/-- Boss Face.asm"
+		include	"_anim/Eggman.asm"
+		include "_incObj/-- Boss Exhaust Flame.asm"
+		include "_maps/Boss Flames - DPLCs.asm"
+		include "_incObj/-- Boss Weapons.asm"
+
+	; Cutscene boss
+		include	"_incObj/-- Eggman - Scrap Brain 2.asm"
+		include	"_anim/Eggman - Scrap Brain 2 & Final.asm"
+
+		include	"_incObj/-- SBZ Eggman's Crumbling Floor.asm"
+
+	; Final boss
+		include	"_incObj/-- Boss - Final.asm"
+		include	"_anim/FZ Eggman in Ship.asm"
+
+		include	"_incObj/-- Boss (FZ) Cylinders.asm"
+
+		include	"_incObj/-- Boss (FZ) Plasma Ball Launcher.asm"
+		include	"_anim/Plasma Ball Launcher.asm"
+
+		include	"_anim/Plasma Balls.asm"
+
+		include	"_incObj/3E Prison Capsule.asm"
+		include	"_anim/Prison Capsule.asm"
+
+		include	"_incObj/sub ReactToItem.asm"
+
+; ---------------------------------------------------------------------------
+; Subroutine to	show the special stage layout
+; ---------------------------------------------------------------------------
+
+SS_ShowLayout:
+		move.w	d7,-(sp)
+		bsr.w	SS_AniWallsRings
+		bsr.w	SS_AniItems
+
+; Calculate x/y positions of each cell in a 16x16 grid when rotated
+		lea		(v_ssbuffer3&$FFFFFF).l,a1		; address to write grid coords
+		move.b	(v_ssangle).w,d0
+
+	if ~~SmoothSpecialStages	; Cinossu Smooth Special Stages
+		andi.b	#$FC,d0							; round down angle to nearest 4 (disable this line for smoother rotation)
+	endif						; Smooth Special Stages End
+
+		jsr		(CalcSine).w					; convert to sine/cosine
+		move.w	d0,d4
+		move.w	d1,d5
+		muls.w	#$18,d4							; ss_block_width
+		muls.w	#$18,d5
+		moveq	#0,d2
+		move.w	(v_screenposx).w,d2
+		divu.w	#$18,d2
+		swap	d2
+		neg.w	d2
+		addi.w	#-$B4,d2
+		moveq	#0,d3
+		move.w	(v_screenposy).w,d3
+		divu.w	#$18,d3
+		swap	d3
+		neg.w	d3
+		addi.w	#-$B4,d3
+		move.w	#$F,d7							; grid is 16 cells high
+
+	.loop_gridrow:
+		movem.w	d0-d2,-(sp)
+		movem.w	d0-d1,-(sp)
+		neg.w	d0
+		muls.w	d2,d1
+		muls.w	d3,d0
+		move.l	d0,d6
+		add.l	d1,d6
+		movem.w	(sp)+,d0-d1
+		muls.w	d2,d0
+		muls.w	d3,d1
+		add.l	d0,d1
+		move.l	d6,d2
+		move.w	#$F,d6							; grid is 16 cells wide
+
+	.loop_gridcell:
+		move.l	d2,d0
+		asr.l	#8,d0
+		move.w	d0,(a1)+
+		move.l	d1,d0
+		asr.l	#8,d0
+		move.w	d0,(a1)+
+		add.l	d5,d2
+		add.l	d4,d1
+		dbf		d6,.loop_gridcell				; repeat for all cells in row
+
+		movem.w	(sp)+,d0-d2
+		addi.w	#$18,d3
+		dbf		d7,.loop_gridrow				; repeat for all rows
+
+; Populate the 16x16 grid with sprites based on the level layout
+		move.w	(sp)+,d7
+		lea		(v_ssbuffer1&$FFFFFF).l,a0		; v_ss_layout
+		moveq	#0,d0
+		move.w	(v_screenposy).w,d0				; get camera y pos
+		divu.w	#$18,d0							; divide by size of wall sprite (24 pixels)
+		mulu.w	#$80,d0							; multiply by width of level ($80)
+		adda.l	d0,a0							; jump to correct row in level
+		moveq	#0,d0
+		move.w	(v_screenposx).w,d0				; get camera x pos
+		divu.w	#$18,d0							; divide by size of wall sprite (24 pixels)
+		adda.w	d0,a0							; jump to correct block in level
+		lea		(v_ssbuffer3&$FFFFFF).l,a4		; transformation grid (v_ss_sprite_grid_plot)
+		move.w	#$F,d3							; ss_visible_height-1
+
+	.loop_spriterow:
+		move.w	#$F,d6							; ss_visible_width-1
+
+	.loop_sprite:
+		moveq	#0,d2
+		move.b	(a0)+,d2						; load block to d2
+		beq.s	.nextblock						; if there is no block here, branch
+		cmpi.b	#SSBlock_GlassAni4,d2			; is the block ID higher than the last valid ID?
+		bhi.s	.nextblock						; if ID is invalid, branch
+		move.w	(a4),d0							; d0 = block's x-position
+		addi.w	#$120,d0
+		cmpi.w	#$70,d0							; is the block to the left of the screen?
+		blo.s	.nextblock						; if it is, branch
+		cmpi.w	#$1D0,d0						; is the block to the right of the screen?
+		bhs.s	.nextblock						; if it is, branch
+		move.w	2(a4),d1						; d1 = block's y-position
+		addi.w	#$F0,d1
+		cmpi.w	#$70,d1
+		blo.s	.nextblock						; if the block is above the screen, branch
+		cmpi.w	#$170,d1
+		bhs.s	.nextblock						; if the block is below the screen, branch
+
+; .drawBlock:
+		tst.w	d7
+		bmi.s	.nextblock
+		lea		(v_ssblocktypes&$FFFFFF).l,a5	; v_ss_sprite_info
+		lsl.w	#3,d2
+		lea		(a5,d2.w),a5
+		movea.l	(a5)+,a1						; load mappings (the block's equivalent of an object's obMap)
+		move.w	(a5)+,d4						; get mapping frame ID (the block's equivalent of an object's obFrame)
+		add.w	d4,d4
+		adda.w	(a1,d4.w),a1					; apply frame ID to mappings pointer
+		move.w	(a5)+,d5						; get tile ID
+		; S2 BuildSprites Change
+		move.w	(a1)+,d4						; number of sprite pieces (S3K BuildSprites: loading .w, so no need to clear d4)
+		subq.w	#1,d4							; S2 BuildSprites Change .b > .w.
+		; S2 BuildSprites End
+		bmi.s	.nextblock						; if there are 0 pieces, branch
+		jsr		(BuildSpr_Normal).l				; build sprites from mappings
+
+	.nextblock:
+		addq.w	#4,a4							; advance to the next block in the row
+		dbf		d6,.loop_sprite					; repeat
+
+		lea		$70(a0),a0						; advance to the next row in the layout
+		dbf		d3,.loop_spriterow				; repeat
+
+		jmp		(BuildSprites_Finish).l
+; End of function SS_ShowLayout
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	animate	walls and rings	in the special stage
+; ---------------------------------------------------------------------------
+
+SS_AniWallsRings:
+	if ~~DynamicSpecialStageWalls	; Mercury Dynamic Special Stage Walls
+		lea		((v_ssblocktypes+$C)&$FFFFFF).l,a1		; frame id of first wall
+		moveq	#0,d0
+		move.b	(v_ssangle).w,d0						; get angle
+		lsr.b	#2,d0									; divide by 4
+		andi.w	#$F,d0									; read only low nybble
+		moveq	#$23,d1									; ((SS_ItemIndex_wall_end-SS_ItemIndex)/6)-1
+
+	.wall_loop:
+		move.w	d0,(a1)									; change frame id to appropriately rotated wall
+		addq.w	#8,a1									; jump to frame id for next wall block
+		dbf		d1,.wall_loop							; repeat for every wall block
+	endif	; Dynamic Special Stage Walls End
+
+		lea		((v_ssblocktypes+5)&$FFFFFF).l,a1		; frame id of first sprite (it's blank, but that doesn't matter)
+		subq.b	#1,(v_ani1_time).w						; decrement animation timer
+		bpl.s	.not0_1									; branch if time remains
+		move.b	#3,(v_ani1_time).w						; reset timer (Smooth Rings)
+		addq.b	#1,(v_ani1_frame).w						; increment frame
+		andi.b	#7,(v_ani1_frame).w						; there are 4 frames max (0/1/2/3) (Smooth Rings)
+	; $1D0(a1) no longer gets set. We only use one frame for spinning rings (LoadSSRingFrame).
+
+	.not0_1:
+		subq.b	#1,(v_ani2_time).w						; decrement timer
+		bpl.s	.not0_2									; branch if time remains
+		move.b	#7,(v_ani2_time).w						; reset timer
+		addq.b	#1,(v_ani2_frame).w						; increment frame
+		andi.b	#1,(v_ani2_frame).w						; there are 2 frames only (0/1)
+
+	.not0_2:
+		move.b	(v_ani2_frame).w,d0
+		move.b	d0,$138(a1)								; id_SS_Item_GOAL
+		move.b	d0,$160(a1)								; id_SS_Item_RedWhite
+		move.b	d0,$148(a1)								; id_SS_Item_Up
+		move.b	d0,$150(a1)								; id_SS_Item_Down
+		move.b	d0,$1D8(a1)								; id_SS_Item_Em1
+		move.b	d0,$1E0(a1)								; id_SS_Item_Em2
+		move.b	d0,$1E8(a1)								; id_SS_Item_Em3
+		move.b	d0,$1F0(a1)								; id_SS_Item_Em4
+		move.b	d0,$1F8(a1)								; id_SS_Item_Em5
+		move.b	d0,$200(a1)								; id_SS_Item_Em6
+	if SuperMod
+		move.b	d0,$208(a1)								; id_SS_Item_Em7
+	endif
+
+		subq.b	#1,(v_ani3_time).w
+		bpl.s	.not0_3
+		move.b	#4,(v_ani3_time).w
+		addq.b	#1,(v_ani3_frame).w
+		andi.b	#3,(v_ani3_frame).w						; there are 4 frames (0/1/2/3)
+
+	.not0_3:
+		move.b	(v_ani3_frame).w,d0
+		move.b	d0,$168(a1)								; id_SS_Item_Glass1
+		move.b	d0,$170(a1)								; id_SS_Item_Glass2
+		move.b	d0,$178(a1)								; id_SS_Item_Glass3
+		move.b	d0,$180(a1)								; id_SS_Item_Glass4
+
+		subq.b	#1,(v_ani0_time).w
+		bpl.s	.not0_0
+		move.b	#7,(v_ani0_time).w
+		subq.b	#1,(v_ani0_frame).w
+		andi.b	#7,(v_ani0_frame).w						; there are 8 frames (0-7)
+
+	.not0_0:
+		lea		((v_ssblocktypes+$16)&$FFFFFF).l,a1		; start with tile id of 2nd wall sprite
+		lea		SS_Wall_Vram_Settings(pc),a0			; new tile ids
+		moveq	#0,d0
+		move.b	(v_ani0_frame).w,d0						; get current frame in animation
+		add.w	d0,d0
+		adda.w	d0,a0									; jump ahead in sequence (HAME: Replace lea instruction)
+
+	; This code is executed 4 times
+		rept 4
+		move.w	(a0),(a1)
+		move.w	2(a0),8(a1)
+		move.w	4(a0),$10(a1)
+		move.w	6(a0),$18(a1)
+		move.w	8(a0),$20(a1)
+		move.w	$A(a0),$28(a1)
+		move.w	$C(a0),$30(a1)
+		move.w	$E(a0),$38(a1)							; update tile ids for 8 sprites
+		adda.w	#$20,a0
+		adda.w	#$48,a1									; next batch of 8 sprites
+		endr
+
+		rts	
+; End of function SS_AniWallsRings
+; ===========================================================================
+
+SS_Wall_Vram_Settings:
+		dc.w $142, $6142, $142,	$142, $142, $142, $142,	$6142
+		dc.w $142, $6142, $142,	$142, $142, $142, $142,	$6142
+		dc.w $2142, $142, $2142, $2142,	$2142, $2142, $2142, $142
+		dc.w $2142, $142, $2142, $2142,	$2142, $2142, $2142, $142
+		dc.w $4142, $2142, $4142, $4142, $4142,	$4142, $4142, $2142
+		dc.w $4142, $2142, $4142, $4142, $4142,	$4142, $4142, $2142
+		dc.w $6142, $4142, $6142, $6142, $6142,	$6142, $6142, $4142
+		dc.w $6142, $4142, $6142, $6142, $6142,	$6142, $6142, $4142
+; ===========================================================================
+
+	if DynamicSpecialStageWalls	; Mercury Dynamic Special Stage Walls
+SS_LoadWalls:
+		moveq	#0,d0
+		move.b	(v_ssangle).w,d0		; get the Special Stage angle
+		lsr.b	#2,d0					; modify so it can be used as a frame ID
+		andi.w	#$F,d0
+		cmp.b	(v_ssangleprev).w,d0	; does the modified angle match the recorded value?
+		beq.s	.spriteLimit			; if so, branch
+	
+		lea		(vdp_data_port).l,a6
+		lea		(Nem_SSWalls).l,a1		; load wall art
+		move.w	d0,d1
+		lsl.w	#8,d1
+		add.w	d1,d1
+		add.w	d1,a1
+		
+		locVRAM	$2840					; VRAM address
+		
+		move.w	#$F,d1					; number of 8x8 tiles
+		bsr.s	LoadTiles
+		move.b	d0,(v_ssangleprev).w	; record the modified angle for comparison
+		
+	.spriteLimit:
+		rts
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	transfer graphics to VRAM
+
+; input:
+;	a1 = source address
+;	a6 = vdp_data_port ($C00000)
+;	d1 = number of tiles to load (minus one)
+; ---------------------------------------------------------------------------
+
+LoadTiles:
+		move.l	(a1)+,(a6)
+		move.l	(a1)+,(a6)
+		move.l	(a1)+,(a6)
+		move.l	(a1)+,(a6)
+		move.l	(a1)+,(a6)
+		move.l	(a1)+,(a6)
+		move.l	(a1)+,(a6)
+		move.l	(a1)+,(a6)
+		dbf		d1,LoadTiles
+		rts	
+; End of function LoadTiles
+; ===========================================================================
+	endif	; Dynamic Special Stage Walls End
+
+; ---------------------------------------------------------------------------
+; Subroutine to	remove items when you collect them in the special stage
+; ---------------------------------------------------------------------------
+
+SS_RemoveCollectedItem:
+		lea		(v_ssitembuffer&$FFFFFF).l,a2		; address of SS sprite update list
+		move.w	#(v_ssitembuffer_end-v_ssitembuffer)/8-1,d0	; up to $20 slots
+
+	.loop:
+		tst.b	(a2)						; is slot free?
+		beq.s	.free						; if yes, branch
+		addq.w	#8,a2						; try next slot
+		dbf		d0,.loop
+
+	.free:
+		rts	
+; End of function SS_RemoveCollectedItem
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	animate	special	stage items when you touch them
+; ---------------------------------------------------------------------------
+
+SS_AniItems:
+		lea		(v_ssitembuffer&$FFFFFF).l,a0		; address of SS sprite update list
+		move.w	#(v_ssitembuffer_end-v_ssitembuffer)/8-1,d7	; up to $20 slots
+
+	.loop:
+		moveq	#0,d0
+		move.b	(a0),d0						; read update id
+		beq.s	.no_update					; branch if 0
+		lsl.w	#2,d0
+		movea.l	SS_AniIndex-4(pc,d0.w),a1
+		jsr		(a1)						; run appropriate routine
+
+	.no_update:
+		addq.w	#8,a0						; next slot in list
+		dbf		d7,.loop
+
+		rts	
+; End of function SS_AniItems
+; ===========================================================================
+
+SS_AniIndex:
+		dc.l SS_AniRingSparks				; 1
+		dc.l SS_AniBumper					; 2
+		dc.l SS_Ani1Up						; 3
+		dc.l SS_AniReverse					; 4
+		dc.l SS_AniEmeraldSparks			; 5
+		dc.l SS_AniGlassBlock				; 6
+; ===========================================================================
+
+SS_AniRingSparks:
+		subq.b	#1,2(a0)					; decrement timer
+		bpl.s	.wait						; branch if positive
+		move.b	#5,2(a0)					; 5 frames until next update
+		moveq	#0,d0
+		move.b	3(a0),d0					; get current frame
+		addq.b	#1,3(a0)					; increment frame
+		movea.l	4(a0),a1					; get pointer to level layout
+		move.b	SS_AniRingData(pc,d0.w),d0	; get new item id
+		move.b	d0,(a1)						; update level layout
+		bne.s	.wait						; branch if id isn't 0
+		clr.l	(a0)						; free slot in update list
+		clr.l	4(a0)
+
+	.wait:
+		rts	
+; ===========================================================================
+
+SS_AniRingData:
+		dc.b SSBlock_RingSparkle1, SSBlock_RingSparkle2, SSBlock_RingSparkle3, SSBlock_RingSparkle4, 0
+		even
+; ===========================================================================
+
+SS_AniBumper:
+		subq.b	#1,2(a0)					; decrement timer
+		bpl.s	.wait						; branch if positive
+		move.b	#7,2(a0)					; 7 frames until next update
+		moveq	#0,d0
+		move.b	3(a0),d0					; get current frame
+		addq.b	#1,3(a0)					; increment frame
+		movea.l	4(a0),a1					; get pointer to level layout
+		move.b	SS_AniBumpData(pc,d0.w),d0	; get new item id
+		bne.s	.update						; branch if id isn't 0
+		clr.l	(a0)						; free slot in update list
+		clr.l	4(a0)
+		move.b	#SSBlock_Bumper,(a1)		; Revert to the original bumper block
+		rts	
+; ===========================================================================
+
+	.update:
+		move.b	d0,(a1)						; update level layout
+
+	.wait:
+		rts	
+; ===========================================================================
+
+SS_AniBumpData:
+		dc.b SSBlock_BumperHit1, SSBlock_BumperHit2, SSBlock_BumperHit1, SSBlock_BumperHit2, 0
+		even
+; ===========================================================================
+
+SS_Ani1Up:
+		subq.b	#1,2(a0)					; decrement timer
+		bpl.s	.wait						; branch if positive
+		move.b	#5,2(a0)					; 5 frames until next update
+		moveq	#0,d0
+		move.b	3(a0),d0					; get current frame
+		addq.b	#1,3(a0)					; increment frame
+		movea.l	4(a0),a1					; get pointer to level layout
+		move.b	SS_Ani1UpData(pc,d0.w),d0	; get new item id
+		move.b	d0,(a1)						; update level layout
+		bne.s	.wait						; branch if id isn't 0
+		clr.l	(a0)						; free slot in update list
+		clr.l	4(a0)
+
+	if SpecialStagesWithAllEmeralds	; Mercury Special Stages Still Appear With All Emeralds
+		move.b	#4,(v_player+obRoutine).w	; advance player routine to end the special stage
+	endc	; Special Stages Still Appear With All Emeralds End
+
+	.wait:
+		rts	
+; ===========================================================================
+
+SS_Ani1UpData:
+		dc.b SSBlock_ItemSparkle1, SSBlock_ItemSparkle2, SSBlock_ItemSparkle3, SSBlock_ItemSparkle4, 0
+		even
+; ===========================================================================
+
+SS_AniReverse:
+		subq.b	#1,2(a0)					; decrement timer
+		bpl.s	.wait						; branch if positive
+		move.b	#7,2(a0)					; 7 frames until next update
+		moveq	#0,d0
+		move.b	3(a0),d0					; get current frame
+		addq.b	#1,3(a0)					; increment frame
+		movea.l	4(a0),a1					; get pointer to level layout
+		move.b	SS_AniRevData(pc,d0.w),d0	; get new item id
+		bne.s	.update						; branch if id isn't 0
+		clr.l	(a0)						; free slot in update list
+		clr.l	4(a0)
+		move.b	#SSBlock_R,(a1)				; Revert to the original R block
+		rts	
+; ===========================================================================
+
+	.update:
+		move.b	d0,(a1)						; update level layout
+
+	.wait:
+		rts	
+; ===========================================================================
+
+SS_AniRevData:
+		dc.b SSBlock_R, SSBlock_R2, SSBlock_R, SSBlock_R2, 0
+		even
+; ===========================================================================
+
+SS_AniEmeraldSparks:
+		subq.b	#1,2(a0)					; decrement timer
+		bpl.s	.wait						; branch if positive
+		move.b	#5,2(a0)					; 5 frames until next update
+		moveq	#0,d0
+		move.b	3(a0),d0					; get current frame
+		addq.b	#1,3(a0)					; increment frame
+		movea.l	4(a0),a1					; get pointer to level layout
+		move.b	SS_AniEmerData(pc,d0.w),d0	; get new item id
+		move.b	d0,(a1)						; update level layout
+		bne.s	.wait						; branch if id isn't 0
+		clr.l	(a0)						; free slot in update list
+		clr.l	4(a0)
+		move.b	#4,(v_player+obRoutine).w	; advance player routine to end the special stage
+		move.w	#sfx_SSGoal,d0
+		jsr		(QueueSound2).w				; play special stage GOAL sound
+
+	.wait:
+		rts	
+; ===========================================================================
+SS_AniEmerData:
+		dc.b SSBlock_ItemSparkle1, SSBlock_ItemSparkle2, SSBlock_ItemSparkle3, SSBlock_ItemSparkle4, 0
+		even
+; ===========================================================================
+
+SS_AniGlassBlock:
+		subq.b	#1,2(a0)					; decrement timer
+		bpl.s	.wait						; branch if positive
+		move.b	#1,2(a0)					; 1 frame until next update
+		moveq	#0,d0
+		move.b	3(a0),d0					; get current frame
+		addq.b	#1,3(a0)					; increment frame
+		movea.l	4(a0),a1					; get pointer to level layout
+		move.b	SS_AniGlassData(pc,d0.w),d0	; get new item id
+		move.b	d0,(a1)						; update level layout
+		bne.s	.wait						; branch if id isn't 0
+		move.b	4(a0),(a1)					; replace glass with weaker glass
+		clr.l	(a0)						; free slot in update list
+		clr.l	4(a0)
+
+	.wait:
+		rts	
+; ===========================================================================
+SS_AniGlassData:
+		dc.b SSBlock_GlassAni1, SSBlock_GlassAni2, SSBlock_GlassAni3, SSBlock_GlassAni4
+		dc.b SSBlock_GlassAni1, SSBlock_GlassAni2, SSBlock_GlassAni3, SSBlock_GlassAni4, 0
+		even
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Special stage	layout pointers
+; ---------------------------------------------------------------------------
+SS_LayoutIndex:
+		dc.l SS_1
+		dc.l SS_2
+		dc.l SS_3
+		dc.l SS_4
+		dc.l SS_5
+		dc.l SS_6
+	if SuperMod
+		dc.l SS_7
+	endif
+		even
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Special stage start locations
+; ---------------------------------------------------------------------------
+
+SS_StartLoc:	include	"_inc/Start Location Array - Special Stages.asm"
+; ===========================================================================
+
+; ---------------------------------------------------------------------------
+; Subroutine to	load special stage layout
+; ---------------------------------------------------------------------------
+
+	if SuperMod
+emldCount: = 7
+	else
+emldCount: = 6
+	endif
+
+SS_Load:
+		moveq	#0,d0
+
+	if PerfectBonusEnabled
+		move.w	d0,(v_perfectringsleft).w		; clear perfect rings counter
+	endif
+
+		move.b	(v_lastspecial).w,d0			; load number of last special stage entered
+
+	if SpecialStageAdvancementMod	; Mercury Special Stage Index Increases Only If Won
+		cmpi.b	#emldCount,d0
+		bcs.s	SS_ChkEmldNum					; We don't increment here (This will instead be done in Obj09)
+		move.b	#0,d0
+		move.b	d0,(v_lastspecial).w			; reset if higher than 6/7 (emldCount)
+	else
+		addq.b	#1,(v_lastspecial).w			; increment, as we are entering a special stage
+		cmpi.b	#emldCount,(v_lastspecial).w
+		blo.s	SS_ChkEmldNum
+		clr.b	(v_lastspecial).w				; reset if higher than 6/7 (emldCount)
+	endif
+
+SS_ChkEmldNum:
+		cmpi.b	#emldCount,(v_emeralds).w		; do you have all emeralds?
+		beq.s	SS_LoadData						; if yes, branch
+		tst.b	(v_emeralds).w					; check total # of emeralds
+		beq.s	SS_LoadData						; if no emeralds, skip emerald check
+		lea		(v_emldlist).w,a3				; a3 = bitfield that tells which emeralds we do/don't have (loading to a3 instead of dx saves 4 cycles)
+
+		btst	d0,(a3)							; did you get the emerald? (Using a bitfield saves 8 cycles here)
+		beq.s	SS_LoadData						; if not, branch
+		bra.s	SS_Load
+; ===========================================================================
+
+SS_LoadData:
+		; Load player position data
+		lsl.w	#2,d0
+		lea		SS_StartLoc(pc,d0.w),a1
+		move.w	(a1)+,(v_player+obX).w			; set Sonic's start position
+		move.w	(a1)+,(v_player+obY).w
+
+		; Load layout data
+		movea.l	SS_LayoutIndex(pc,d0.w),a0
+		lea		(v_ssbuffer2&$FFFFFF).l,a1		; load level layout (v_ss_layout_buffer)
+		move.w	#make_art_tile(ArtTile_SS_Background_Clouds,0,FALSE),d0
+		jsr		(EniDec).l
+
+		; Clear everything from v_ssbuffer1 to v_ssbuffer2
+		lea		(v_ssbuffer1&$FFFFFF).l,a1		; v_ss_layout
+		move.w	#(v_ssbuffer2-v_ssbuffer1)/4-1,d0
+
+	.clear_layout:
+		clr.l	(a1)+
+		dbf		d0,.clear_layout				; clear RAM (0-$3FFF)
+
+		; Copy $1000 of data from v_ssbuffer2 to v_ssblockbuffer,
+		; inserting $40 bytes of padding for every $40 bytes copied.
+		lea		(v_ssblockbuffer&$FFFFFF).l,a1	; start of actual data ($FF1020)
+		lea		(v_ssbuffer2&$FFFFFF).l,a0
+		moveq	#(v_ssblockbuffer_end-v_ssblockbuffer)/$80-1,d1	; $40
+
+	.loop_row:
+		moveq	#$40-1,d2
+
+	.loop_bytes:
+	; Real-time layout altering and handling
+	if AlteredSpecialStages
+		move.b	(a0)+,d0						; load the layout item into d0
+		
+		if PerfectBonusEnabled
+			cmpi.b	#SSBlock_Ring,d0			; is this item a ring?
+			bne.s	.notring					; if not, branch
+			addq.w	#1,(v_perfectringsleft).w	; increment perfect rings counter
+			bra.s	.loaditem					; if the next mod is disabled, this will become a nop instead
+	
+	.notring:
+		endif
+
+		if S4SpecialStages
+		; S4 Special Stage Mode removes UP, DOWN, and R blocks
+			cmpi.b	#SSBlock_UP,d0				; is the item an UP Block?
+			bcs.s	.dontchange
+			cmpi.b	#SSBlock_R,d0				; is the item an R or DOWN Block?
+			bhi.s	.dontchange					; if not any of these items, branch
+			move.b	#SSBlock_GhostSolid,d0		; else, make a solid mint block
+			bra.s	.loaditem					; if the next mod is disabled, this will become a nop instead
+	
+	.dontchange:
+		endif
+		
+		if SpecialStagesWithAllEmeralds
+		; Emeralds are replaced with 1-Ups if already collected
+			cmpi.b	#SSBlock_Emld1,d0			; is the item an emerald?
+			bcs.s	.loaditem
+			cmpi.b	#SSBlock_EmldLast,d0
+			bhi.s	.loaditem
+			cmpi.b	#emldCount,(v_emeralds).w	; do you have all the emeralds?
+			bne.s	.loaditem					; if not, branch
+			move.b	#SSBlock_1Up,d0				; else, make a 1up
+		endif
+		
+	.loaditem:
+		move.b	d0,(a1)+						; load the item into memory
+	else
+		move.b	(a0)+,(a1)+						; load the item into memory (called if we aren't counting rings or altering blocks)
+	endif
+
+		dbf		d2,.loop_bytes					; loop for all bytes in a row
+
+		lea		$40(a1),a1						; jump to next row (i.e. skip $40 bytes of padding)
+		dbf		d1,.loop_row					; loop for all rows in the layout
+
+		lea		((v_ssblocktypes+8)&$FFFFFF).l,a1	; start with sprite type 1 (0 is blank)
+		lea		(SS_MapIndex).l,a0
+		moveq	#(SS_MapIndex_End-SS_MapIndex)/6-1,d1
+
+	.loop_map_ptrs:
+		move.l	(a0)+,(a1)+						; copy mappings pointer
+		clr.w	(a1)+							; create blank word
+		move.b	-4(a0),-1(a1)					; copy frame id to low byte of blank word
+		move.w	(a0)+,(a1)+						; copy tile id
+		dbf		d1,.loop_map_ptrs				; copy mappings pointers & VRAM settings to RAM
+
+		lea		(v_ssitembuffer&$FFFFFF).l,a1
+		move.w	#(v_ssitembuffer_end-v_ssitembuffer)/4-1,d1
+
+	.loop_update_list:
+		clr.l	(a1)+
+		dbf		d1,.loop_update_list			; clear RAM ($4400-$44FF)
+
+		rts	
+; End of function SS_Load
+; ===========================================================================
+
+SS_MapIndex:
+		include	"_inc/Special Stage Mappings & VRAM Pointers.asm"
+SS_MapIndex_End:
+
+		include	"_incObj/-- Sonic in Special Stage.asm"
+		include "_incObj/-- SS Debug Cursor.asm"
+
+		include	"_incObj/-- Subsprite Test Object.asm"
+
+		include	"_inc/AnimateLevelGfx.asm"
+
+	if AfterImagesOn
+		include	"_incObj/-- AfterImages.asm"
+	endif
+
+		include "_incObj/sub AddPoints.asm"
+
+		include	"_inc/HUD Update.asm"
+
+	if HUDInSpecialStage	; Mercury HUD In Special Stage
+		include	"_inc/HUD Update SS.asm"
+	endif	; HUD In Special Stage End
+
+; ---------------------------------------------------------------------------
+; Subroutine to	load countdown numbers on the continue screen
+; ---------------------------------------------------------------------------
+
+ContScrCounter:
+		locVRAM	ArtTile_Continue_Number*tile_size
+		lea		(vdp_data_port).l,a6
+		lea		(Hud_10).l,a2
+		moveq	#2-1,d6
+		moveq	#0,d4
+		lea		Art_Hud(pc),a1		; load numbers patterns
+
+ContScr_Loop:
+		moveq	#0,d2
+		move.l	(a2)+,d3
+
+loc_1C95A:
+		sub.l	d3,d1
+		blo.s	loc_1C962
+		addq.w	#1,d2
+		bra.s	loc_1C95A
+; ===========================================================================
+
+loc_1C962:
+		add.l	d3,d1
+		lsl.w	#6,d2
+		lea		(a1,d2.w),a3
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		move.l	(a3)+,(a6)
+		dbf		d6,ContScr_Loop	; repeat 1 more	time
+
+		rts	
+; End of function ContScrCounter
+
+; ===========================================================================
+
+		include	"_inc/HUD (part 2).asm"
+
+	if HUDCentiseconds=1	; Mercury HUD Centiseconds
+Art_Hud:	binclude	"artunc/HUD Numbers (centiseconds).unc" ; 8x16 pixel numbers on HUD
+		even
+	else
+Art_Hud:	binclude	"artunc/HUD Numbers.unc" ; 8x16 pixel numbers on HUD
+		even
+	endif	; HUD Centiseconds End
+
+
+Art_LivesNums:	binclude	"artunc/Lives Counter Numbers.unc" ; 8x8 pixel numbers on lives counter
+		even
+
+		include	"_incObj/DebugMode.asm"
+		include	"_inc/DebugList.asm"
+		include "_inc/DebugList - Special.asm"
+		include	"_inc/LevelHeaders.asm"
+		include	"_inc/Pattern Load Cues.asm"
+		include	"_inc/Pattern Load Cues - Levels.asm"
+
+		align	$200
+
+		rept $300
+			dc.b	$FF
+		endm
+
+Nem_SegaLogo:	binclude	"artnem/Sega Logo.nem" ; large Sega logo
+			even
+Eni_SegaLogo:	binclude	"tilemaps/Sega Logo.eni" ; large Sega logo (mappings)
+			even
+
+	if ChunksInROM=1	;Mercury Chunks In ROM
+Eni_Title:	binclude	"tilemaps_u/Title Screen.bin" ; title screen foreground (mappings)
+		even
+	else
+Eni_Title:	binclude	"tilemaps/Title Screen.eni" ; title screen foreground (mappings)
+		even
+	endif	;Chunks In ROM
+
+
+	if SaveProgressMod=1
+Nem_TitleFg:	binclude	"artnem/Title Screen Foreground (Menu).nem"
+	else
+Nem_TitleFg:	binclude	"artnem/Title Screen Foreground.nem"
+	endif
+		even
+
+
+Nem_TitleTM:	binclude	"artnem/Title Screen TM.nem"
+		even
+Eni_JapNames:	binclude	"tilemaps/Hidden Japanese Credits.eni" ; Japanese credits (mappings)
+		even
+Nem_JapNames:	binclude	"artnem/Hidden Japanese Credits.nem"
+		even
+
+	if NewLevelSelect
+; ---------------------------------------------------------------------------
+; New Level Select Elements
+; ---------------------------------------------------------------------------
+
+Eni_MenuBack:		binclude	"tilemaps/SONIC MILES background.eni"
+		even
+Art_MenuBack:		binclude	"artunc/SONIC MILES background art.unc"
+		even
+Nem_MenuStuff:		binclude	"artnem/S2 Level Select Font.nem"
+		even
+
+; To-Do: Remove this and use ASCII
+	if OriginalLevelOrder
+; ===========================================================================
+		if ProtoZoneNames
+	; ---------------------------------------------------------------------------
+Eni_LevSel:			binclude	"tilemaps/S2 Proto Level Select (Beta Order).eni"
+		even
+	; ---------------------------------------------------------------------------
+		else
+	; ---------------------------------------------------------------------------
+Eni_LevSel:			binclude	"tilemaps/S2 Level Select (Beta Order).eni"
+		even
+	; ---------------------------------------------------------------------------
+		endif
+; ===========================================================================
+	else
+; ===========================================================================
+		if ProtoZoneNames
+	; ---------------------------------------------------------------------------
+Eni_LevSel:			binclude	"tilemaps/S2 Proto Level Select.eni"
+		even
+	; ---------------------------------------------------------------------------
+		else
+	; ---------------------------------------------------------------------------
+Eni_LevSel:			binclude	"tilemaps/S2 Level Select.eni"
+		even
+	; ---------------------------------------------------------------------------
+		endif
+; ===========================================================================
+	endif
+
+
+Eni_LevSelIcons:	binclude	"tilemaps/S2 Level Select Icons.eni"
+		even
+Nem_LevSelIcons:	binclude	"artnem/S2 Level Select Icons.nem"
+		even
+	endif
+
+; ---------------------------------------------------------------------------
+; Compressed graphics - special stage
+; ---------------------------------------------------------------------------
+
+	if DynamicSpecialStageWalls	; Mercury Dynamic Special Stage Walls
+
+Nem_SSWalls:	binclude	"artunc/Special Walls (dynamic).unc"
+		even
+
+				include	"_maps/SS Walls - Dynamic.asm"	; Mercury Dynamic Special Stage Walls
+
+	else
+
+Nem_SSWalls:	binclude	"artnem/Special Walls.nem"
+		even
+
+				include	"_maps/SS Walls.asm"
+
+	endif	; Dynamic Special Stage Walls End
+
+
+Eni_SSBg1:	binclude	"tilemaps/SS Background 1.eni" ; special stage background (mappings)
+		even
+Nem_SSBgFish:	binclude	"artnem/Special Birds & Fish.nem" ; special stage birds and fish background
+		even
+Eni_SSBg2:	binclude	"tilemaps/SS Background 2.eni" ; special stage background (mappings)
+		even
+Nem_SSBgCloud:	binclude	"artnem/Special Clouds.nem" ; special stage clouds background
+		even
+Nem_SSGOAL:	binclude	"artnem/Special GOAL.nem" ; special stage GOAL block
+		even
+Nem_SSRBlock:	binclude	"artnem/Special R.nem"	; special stage R block
+		even
+Nem_SS1UpBlock:	binclude	"artnem/Special 1UP.nem" ; special stage 1UP block
+		even
+Nem_SSEmStars:	binclude	"artnem/Special Emerald Twinkle.nem" ; special stage stars from a collected emerald
+		even
+Nem_SSRedWhite:	binclude	"artnem/Special Red-White.nem" ; special stage red/white block
+		even
+Nem_SSUpDown:	binclude	"artnem/Special UP-DOWN.nem" ; special stage UP/DOWN block
+		even
+Nem_SSEmerald:	binclude	"artnem/Special Emeralds.nem" ; special stage chaos emeralds
+		even
+Nem_SSGhost:	binclude	"artnem/Special Ghost.nem" ; special stage ghost block
+		even
+Nem_SSWBlock:	binclude	"artnem/Special W.nem"	; special stage W block
+		even
+Nem_SSGlass:	binclude	"artnem/Special Glass.nem" ; special stage destroyable glass block
+		even
+Nem_SSCursor:	binclude	"artnem/Special Cursor.nem" ; special stage debug cursor (RetroKoH: imported from Sonic 1 (2013))
+		even
+Nem_SSDelete:	binclude	"artnem/Special Delete.nem" ; special stage debug delete icon (RetroKoH: imported from Sonic 1 (2013))
+		even
+
+	if SSResultsSlots
+Nem_ResultEm:	binclude	"artnem/Special Result Emeralds and Frames.nem" ; chaos emeralds on special stage results screen
+		even
+	else
+Nem_ResultEm:	binclude	"artnem/Special Result Emeralds.nem" ; chaos emeralds on special stage results screen
+		even
+	endif
+
+; ---------------------------------------------------------------------------
+; Compressed graphics - GHZ stuff
+; ---------------------------------------------------------------------------
+Nem_Stalk:	binclude	"artnem/GHZ Flower Stalk.nem"
+		even
+Nem_Swing:	binclude	"artnem/GHZ Swinging Platform.nem"
+		even
+Nem_Bridge:	binclude	"artnem/GHZ Bridge.nem"
+		even
+Nem_GhzUnkBlock:binclude	"artnem/Unused - GHZ Block.nem"
+		even
+Nem_Ball:	binclude	"artnem/GHZ Giant Ball.nem"
+		even
+Nem_Spikes:	binclude	"artnem/Spikes.nem"
+		even
+Nem_GhzLog:	binclude	"artnem/Unused - GHZ Log.nem"
+		even
+Nem_SpikePole:	binclude	"artnem/GHZ Spiked Log.nem"
+		even
+Nem_PplRock:	binclude	"artnem/GHZ Purple Rock.nem"
+		even
+Nem_GhzWall1:	binclude	"artnem/GHZ Breakable Wall.nem"
+		even
+Nem_GhzWall2:	binclude	"artnem/GHZ Edge Wall.nem"
+		even
+
+; ---------------------------------------------------------------------------
+; Compressed graphics - LZ stuff
+; ---------------------------------------------------------------------------
+	if AltWaterSurface
+Nem_Water:		binclude	"artnem/LZ Water Surface Alt.nem"
+		even
+	else
+Nem_Water:		binclude	"artnem/LZ Water Surface.nem"
+		even
+	endif
+Nem_Waterfall:	binclude	"artnem/LZ Waterfall.nem"	; Split Waterfall and Splash -- RetroKoH VRAM Reshuffle
+		even
+Nem_Splash:		binclude	"artnem/Water Splash.nem"	; To-Do: Make uncompressed and load in dash dust spot -- RetroKoH VRAM Reshuffle
+		even
+Nem_LzSpikeBall:binclude	"artnem/LZ Spiked Ball & Chain.nem"
+		even
+Nem_FlapDoor:	binclude	"artnem/LZ Flapping Door.nem"
+		even
+Nem_Bubbles:	binclude	"artnem/LZ Bubbles & Countdown.nem"
+		even
+Nem_LzBlock3:	binclude	"artnem/LZ 32x16 Block.nem"
+		even
+Nem_LzDoor1:	binclude	"artnem/LZ Vertical Door.nem"
+		even
+Nem_Harpoon:	binclude	"artnem/LZ Harpoon.nem"
+		even
+Nem_LzPole:		binclude	"artnem/LZ Breakable Pole.nem"
+		even
+Nem_LzDoor2:	binclude	"artnem/LZ Horizontal Door.nem"
+		even
+Nem_LzConvPtfm:	binclude	"artnem/LZ Conveyor Platform.nem"
+		even
+Nem_Gargoyle:	binclude	"artnem/LZ Gargoyle & Fireball.nem"
+		even
+Nem_LzBlock2:	binclude	"artnem/LZ Blocks.nem"
+		even
+Nem_LzPlatfm:	binclude	"artnem/LZ Rising Platform.nem"
+		even
+Nem_Cork:		binclude	"artnem/LZ Cork.nem"
+		even
+Nem_LzBlock1:	binclude	"artnem/LZ 32x32 Block.nem"
+		even
+; ---------------------------------------------------------------------------
+; Compressed graphics - MZ stuff
+; ---------------------------------------------------------------------------
+Nem_MzMetal:	binclude	"artnem/MZ Metal Blocks.nem"
+		even
+Nem_MzSwitch:	binclude	"artnem/MZ Switch.nem"
+		even
+Nem_MzGlass:	binclude	"artnem/MZ Green Glass Block.nem"
+		even
+Nem_UnkGrass:	binclude	"artnem/Unused - Grass.nem"
+		even
+Nem_Fireball:	binclude	"artnem/Fireballs.nem"
+		even
+Nem_Lava:	binclude	"artnem/MZ Lava.nem"
+		even
+Nem_MzBlock:	binclude	"artnem/MZ Green Pushable Block.nem"
+		even
+Nem_MzUnkBlock:	binclude	"artnem/Unused - MZ Background.nem"
+		even
+; ---------------------------------------------------------------------------
+; Compressed graphics - SLZ stuff
+; ---------------------------------------------------------------------------
+Nem_Seesaw:	binclude	"artnem/SLZ Seesaw.nem"
+		even
+Nem_SlzSpike:	binclude	"artnem/SLZ Little Spikeball.nem"
+		even
+Nem_Fan:	binclude	"artnem/SLZ Fan.nem"
+		even
+Nem_SlzWall:	binclude	"artnem/SLZ Breakable Wall.nem"
+		even
+Nem_Pylon:	binclude	"artnem/SLZ Pylon.nem"
+		even
+Nem_SlzSwing:	binclude	"artnem/SLZ Swinging Platform.nem"
+		even
+Nem_SlzBlock:	binclude	"artnem/SLZ 32x32 Block.nem"
+		even
+Nem_SlzCannon:	binclude	"artnem/SLZ Cannon.nem"
+		even
+; ---------------------------------------------------------------------------
+; Compressed graphics - SYZ stuff
+; ---------------------------------------------------------------------------
+Nem_Bumper:	binclude	"artnem/SYZ Bumper.nem"
+		even
+Nem_SyzSpike2:	binclude	"artnem/SYZ Small Spikeball.nem"
+		even
+Nem_LzSwitch:	binclude	"artnem/Switch.nem"
+		even
+Nem_SyzSpike1:	binclude	"artnem/SYZ Large Spikeball.nem"
+		even
+; ---------------------------------------------------------------------------
+; Compressed graphics - SBZ stuff
+; ---------------------------------------------------------------------------
+Nem_SbzWheel1:	binclude	"artnem/SBZ Running Disc.nem"
+		even
+Nem_SbzWheel2:	binclude	"artnem/SBZ Junction Wheel.nem"
+		even
+Nem_Cutter:	binclude	"artnem/SBZ Pizza Cutter.nem"
+		even
+Nem_Stomper:	binclude	"artnem/SBZ Stomper.nem"
+		even
+Nem_SpinPform:	binclude	"artnem/SBZ Spinning Platform.nem"
+		even
+Nem_TrapDoor:	binclude	"artnem/SBZ Trapdoor.nem"
+		even
+Nem_SbzFloor:	binclude	"artnem/SBZ Collapsing Floor.nem"
+		even
+Nem_Electric:	binclude	"artnem/SBZ Electrocuter.nem"
+		even
+Nem_SbzBlock:	binclude	"artnem/SBZ Vanishing Block.nem"
+		even
+Nem_FlamePipe:	binclude	"artnem/SBZ Flaming Pipe.nem"
+		even
+Nem_SbzDoor1:	binclude	"artnem/SBZ Small Vertical Door.nem"
+		even
+Nem_SlideFloor:	binclude	"artnem/SBZ Sliding Floor Trap.nem"
+		even
+Nem_SbzDoor2:	binclude	"artnem/SBZ Large Horizontal Door.nem"
+		even
+Nem_Girder:	binclude	"artnem/SBZ Crushing Girder.nem"
+		even
+; ---------------------------------------------------------------------------
+; Compressed graphics - enemies
+; ---------------------------------------------------------------------------
+Nem_BallHog:	binclude	"artnem/Enemy Ball Hog.nem"
+		even
+Nem_Crabmeat:	binclude	"artnem/Enemy Crabmeat.nem"
+		even
+Nem_Buzz:	binclude	"artnem/Enemy Buzz Bomber.nem"
+		even
+Nem_UnkExplode:	binclude	"artnem/Unused - Explosion.nem"
+		even
+Nem_Burrobot:	binclude	"artnem/Enemy Burrobot.nem"
+		even
+Nem_Chopper:	binclude	"artnem/Enemy Chopper.nem"
+		even
+Nem_Jaws:	binclude	"artnem/Enemy Jaws.nem"
+		even
+Nem_Roller:	binclude	"artnem/Enemy Roller.nem"
+		even
+Nem_Motobug:	binclude	"artnem/Enemy Motobug.nem"
+		even
+Nem_Newtron:	binclude	"artnem/Enemy Newtron.nem"
+		even
+Nem_Yadrin:	binclude	"artnem/Enemy Yadrin.nem"
+		even
+Nem_Basaran:	binclude	"artnem/Enemy Basaran.nem"
+		even
+Nem_Splats:	binclude	"artnem/Enemy Splats.nem"
+		even
+Nem_Bomb:	binclude	"artnem/Enemy Bomb.nem"
+		even
+
+	if SLZOrbinautBehaviourMod	;Mercury SLZ Orbinaut Behaviour Mod
+Nem_Orbinaut_SLZ:	binclude	"artnem/Enemy Orbinaut (SLZ).nem"
+		even
+
+Nem_Orbinaut:	binclude	"artnem/Enemy Orbinaut.nem"
+		even
+	else	; SLZ Orbinaut Behaviour Mod End
+Nem_Orbinaut_SLZ:
+Nem_Orbinaut:	binclude	"artnem/Enemy Orbinaut.nem"
+		even
+	endif
+
+Nem_Cater:	binclude	"artnem/Enemy Caterkiller.nem"
+		even
+
+; ---------------------------------------------------------------------------
+; Compressed graphics - various
+; ---------------------------------------------------------------------------
+Nem_Hud:		binclude	"artnem/HUD.nem"	; HUD (rings, time, score)
+		even
+Nem_Lives:		binclude	"artnem/HUD - Life Counter Icon.nem"
+		even
+
+Art_Ring:		binclude	"artunc/Rings.unc"
+		even
+Nem_Sparkles:	binclude	"artnem/Ring Sparkles.nem"
+		even
+
+	if ShieldsMode
+Nem_Monitors:	binclude	"artnem/Monitors - S3K.nem"
+		even
+	else
+Nem_Monitors:	binclude	"artnem/Monitors.nem"
+		even
+	endif
+
+Nem_Explode:	binclude	"artnem/Explosion.nem"
+		even
+Nem_Points:		binclude	"artnem/Points.nem"	; points from destroyed enemy or object
+		even
+Nem_GameOver:	binclude	"artnem/Game Over.nem"	; game over (Time Over now dynamically loads in)
+		even
+Nem_HSpring:	binclude	"artnem/Spring Horizontal.nem"
+		even
+Nem_VSpring:	binclude	"artnem/Spring Vertical.nem"
+		even
+Nem_Lamp:		binclude	"artnem/Lamppost.nem"
+		even
+Nem_Bonus:		binclude	"artnem/Hidden Bonuses.nem" ; hidden bonuses at end of a level
+		even
+; ---------------------------------------------------------------------------
+; Compressed graphics - continue screen
+; ---------------------------------------------------------------------------
+Nem_ContSonic:	binclude	"artnem/Continue Screen Sonic.nem"
+		even
+Nem_MiniSonic:	binclude	"artnem/Continue Screen Stuff.nem"
+		even
+; ---------------------------------------------------------------------------
+; Compressed graphics - animals
+; ---------------------------------------------------------------------------
+Nem_Rabbit:	binclude	"artnem/Animal Rabbit.nem"
+		even
+Nem_Chicken:	binclude	"artnem/Animal Chicken.nem"
+		even
+Nem_Penguin:	binclude	"artnem/Animal Penguin.nem"
+		even
+Nem_Seal:	binclude	"artnem/Animal Seal.nem"
+		even
+Nem_Pig:	binclude	"artnem/Animal Pig.nem"
+		even
+Nem_Flicky:	binclude	"artnem/Animal Flicky.nem"
+		even
+Nem_Squirrel:	binclude	"artnem/Animal Squirrel.nem"
+		even
+
+	if NewSBZ3LevelArt
+; ---------------------------------------------------------------------------
+; Compressed graphics - SBZ3 Exclusive (RetroKoH)
+; ---------------------------------------------------------------------------
+
+Nem_Burrobot_SBZ3:	binclude	"artnem/Enemy SBZ3 Burrobot.nem"
+		even
+Nem_Orbinaut_SBZ3:	binclude	"artnem/Enemy SBZ3 Orbinaut.nem"
+		even
+Nem_Jaws_SBZ3:		binclude	"artnem/Enemy SBZ3 Jaws.nem"
+		even
+Nem_FlapDoor_SBZ3:	binclude	"artnem/SBZ3 Flapping Door.nem"
+		even
+	endif
+
+; ---------------------------------------------------------------------------
+; Block mappings
+; ---------------------------------------------------------------------------
+
+		include		"map16/Block Data.asm"
+
+; ---------------------------------------------------------------------------
+; Chunk data
+; ---------------------------------------------------------------------------
+
+		include		"map128/Chunk Data.asm"
+
+; ---------------------------------------------------------------------------
+; Compressed level graphics
+; ---------------------------------------------------------------------------
+Nem_Title:		binclude	"artnem/8x8 - Title.nem"	; Title Screen GHZ patterns -- Clownacy S2 Level Art Loading
+		even
+
+	if DynamicArt
+; -----------------------------------------------------------------------
+
+ArtKos_GHZ:
+ArtKos_GHZ2:
+ArtKos_GHZ3:	binclude	"artkos/8x8 - GHZ.kos"		; GHZ patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_LZ:
+ArtKos_LZ2:
+ArtKos_LZ3:		binclude	"artkos/8x8 - LZ.kos"		; LZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_MZ:
+ArtKos_MZ2:
+ArtKos_MZ3:		binclude	"artkos/8x8 - MZ.kos"		; MZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_SLZ:
+ArtKos_SLZ2:
+ArtKos_SLZ3:	binclude	"artkos/8x8 - SLZ.kos"		; SLZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_SYZ:
+ArtKos_SYZ2:
+ArtKos_SYZ3:	binclude	"artkos/8x8 - SYZ.kos"		; SYZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_SBZ:
+ArtKos_SBZ2:	
+ArtKos_FZ:		binclude	"artkos/8x8 - SBZ.kos"		; SBZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+
+; This mod forces the new SBZ3 art since every level has different art anyways
+ArtKos_SBZ3:	binclude	"artkos/8x8 - SBZ3.kos"		; SBZ3 primary patterns -- Clownacy S2 Level Art Loading
+		even
+
+; -----------------------------------------------------------------------
+	else
+; -----------------------------------------------------------------------
+
+ArtKos_GHZ:		binclude	"artkos/8x8 - GHZ.kos"		; GHZ patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_LZ:		binclude	"artkos/8x8 - LZ.kos"		; LZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_MZ:		binclude	"artkos/8x8 - MZ.kos"		; MZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_SLZ:		binclude	"artkos/8x8 - SLZ.kos"		; SLZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_SYZ:		binclude	"artkos/8x8 - SYZ.kos"		; SYZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+ArtKos_SBZ:		binclude	"artkos/8x8 - SBZ.kos"		; SBZ primary patterns -- Clownacy S2 Level Art Loading
+		even
+
+; Without the mod, the new SBZ3 art is optional
+	if NewSBZ3LevelArt
+ArtKos_SBZ3:	binclude	"artkos/8x8 - SBZ3.kos"		; SBZ3 primary patterns -- Clownacy S2 Level Art Loading
+		even
+	endif
+
+; -----------------------------------------------------------------------
+	endif
+
+; ---------------------------------------------------------------------------
+; Compressed graphics - bosses and ending sequence
+; ---------------------------------------------------------------------------
+Nem_Eggman:			binclude	"artnem/Boss - Ship.nem"
+		even
+Nem_Weapons_GHZ:	binclude	"artnem/Boss - Weapons - GHZ.nem"
+		even
+Nem_Weapons_MZ:		binclude	"artnem/Boss - Weapons - MZ.nem"
+		even
+Nem_Weapons_SYZ:	binclude	"artnem/Boss - Weapons - SYZ.nem"	; Removed 1 unneeded tile
+		even
+Nem_Weapons_SLZ:	binclude	"artnem/Boss - Weapons - SLZ.nem"	; Add Spikeball to this set
+		even
+Nem_Prison:			binclude	"artnem/Prison Capsule.nem"
+		even
+Nem_Sbz2Eggman:		binclude	"artnem/Boss - Eggman in SBZ2 & FZ.nem"
+		even
+Nem_FzBoss:			binclude	"artnem/Boss - Final Zone.nem"
+		even
+Nem_FzEggman:		binclude	"artnem/Boss - Eggman after FZ Fight.nem"
+		even
+
+Nem_EndEm:			binclude	"artnem/Ending - Emeralds.nem"
+		even
+Nem_EndSonic:		binclude	"artnem/Ending - Sonic.nem"
+		even
+Nem_TryAgain:		binclude	"artnem/Ending - Try Again.nem"
+		even
+Kos_EndFlowers:		binclude	"artkos/Flowers at Ending.kos" ; ending sequence animated flowers
+		even
+Nem_EndFlower:		binclude	"artnem/Ending - Flowers.nem"
+		even
+Nem_CreditText:		binclude	"artnem/Ending - Credits.nem"
+		even
+Nem_EndStH:			binclude	"artnem/Ending - StH Logo.nem"
+		even
+
+		rept $40
+		dc.b $FF
+		endm
+
+; ---------------------------------------------------------------------------
+; Collision data
+; ---------------------------------------------------------------------------
+AngleMap:	binclude	"collide/Angle Map.bin"
+		even
+CollArray1:	binclude	"collide/Collision Array (Normal).bin"
+		even
+CollArray2:	binclude	"collide/Collision Array (Rotated).bin"
+		even
+
+	if DynamicCollision
+
+Col_GHZ1_1:
+Col_GHZ2_1:
+Col_GHZ3_1:
+Col_End_1:
+		binclude	"collide/GHZ1.kos"	; GHZ index 1
+		even
+Col_GHZ1_2:
+Col_GHZ2_2:
+Col_GHZ3_2:
+Col_End_2:
+		binclude	"collide/GHZ2.kos"	; GHZ index 2
+		even
+Col_LZ1_1:
+Col_LZ2_1:
+Col_LZ3_1:
+Col_SBZ3_1:
+		binclude	"collide/LZ1.kos"	; LZ index 1
+		even
+Col_LZ1_2:
+Col_LZ2_2:
+Col_LZ3_2:
+Col_SBZ3_2:
+		binclude	"collide/LZ2.kos"	; LZ index 2
+		even
+Col_MZ1_1:
+Col_MZ2_1:
+Col_MZ3_1:
+		binclude	"collide/MZ1.kos"	; MZ index 1
+		even
+Col_MZ1_2:
+Col_MZ2_2:
+Col_MZ3_2:
+		binclude	"collide/MZ2.kos"	; MZ index 2
+		even
+Col_SLZ1_1:
+Col_SLZ2_1:
+Col_SLZ3_1:
+		binclude	"collide/SLZ1.kos"	; SLZ index 1
+		even
+Col_SLZ1_2:
+Col_SLZ2_2:
+Col_SLZ3_2:
+		binclude	"collide/SLZ2.kos"	; SLZ index 2
+		even
+Col_SYZ1_1:
+Col_SYZ2_1:
+Col_SYZ3_1:
+		binclude	"collide/SYZ1.kos"	; SYZ index 1
+		even
+Col_SYZ1_2:
+Col_SYZ2_2:
+Col_SYZ3_2:
+		binclude	"collide/SYZ2.kos"	; SYZ index 2
+		even
+Col_SBZ1_1:
+Col_SBZ2_1:
+Col_FZ_1:
+		binclude	"collide/SBZ1.kos"	; SBZ index 1
+		even
+Col_SBZ1_2:
+Col_SBZ2_2:
+Col_FZ_2:
+		binclude	"collide/SBZ2.kos"	; SBZ index 2
+		even
+
+	else
+
+Col_GHZ_1:
+Col_End_1:	binclude	"collide/GHZ1.kos"	; GHZ index 1
+		even
+Col_GHZ_2:
+Col_End_2:	binclude	"collide/GHZ2.kos"	; GHZ index 2
+		even
+Col_LZ_1:	binclude	"collide/LZ1.kos"	; LZ index 1
+		even
+Col_LZ_2:	binclude	"collide/LZ2.kos"	; LZ index 2
+		even
+Col_MZ_1:	binclude	"collide/MZ1.kos"	; MZ index 1
+		even
+Col_MZ_2:	binclude	"collide/MZ2.kos"	; MZ index 2
+		even
+Col_SLZ_1:	binclude	"collide/SLZ1.kos"	; SLZ index 1
+		even
+Col_SLZ_2:	binclude	"collide/SLZ2.kos"	; SLZ index 2
+		even
+Col_SYZ_1:	binclude	"collide/SYZ1.kos"	; SYZ index 1
+		even
+Col_SYZ_2:	binclude	"collide/SYZ2.kos"	; SYZ index 2
+		even
+Col_SBZ_1:	binclude	"collide/SBZ1.kos"	; SBZ index 1
+		even
+Col_SBZ_2:	binclude	"collide/SBZ2.kos"	; SBZ index 2
+		even
+
+	endif
+
+; ---------------------------------------------------------------------------
+; Special Stage layouts
+; ---------------------------------------------------------------------------
+	if SuperMod
+SS_1:		binclude	"sslayout/Super Mod/1.eni"
+		even
+SS_2:		binclude	"sslayout/Super Mod/2.eni"
+		even
+SS_3:		binclude	"sslayout/Super Mod/3.eni"
+		even
+SS_4:		binclude	"sslayout/Super Mod/4.eni"
+		even
+SS_5:		binclude	"sslayout/Super Mod/5.eni"
+		even
+SS_6:		binclude	"sslayout/Super Mod/6.eni"
+		even
+SS_7:		binclude	"sslayout/Super Mod/7.eni"
+		even
+	
+	else
+
+SS_1:		binclude	"sslayout/1.eni"
+		even
+SS_2:		binclude	"sslayout/2.eni"
+		even
+SS_3:		binclude	"sslayout/3.eni"
+		even
+SS_4:		binclude	"sslayout/4.eni"
+		even
+SS_5:		binclude	"sslayout/5.eni"
+		even
+SS_6:		binclude	"sslayout/6.eni"
+		even
+	endif
+
+; ---------------------------------------------------------------------------
+; Animated uncompressed graphics
+; ---------------------------------------------------------------------------
+Art_GhzWater:	binclude	"artunc/GHZ Waterfall.unc"
+		even
+Art_GhzFlower1:	binclude	"artunc/GHZ Flower Large.unc"
+		even
+Art_GhzFlower2:	binclude	"artunc/GHZ Flower Small.unc"
+		even
+Art_MzLava1:	binclude	"artunc/MZ Lava Surface.unc"
+		even
+Art_MzLava2:	binclude	"artunc/MZ Lava.unc"
+		even
+Art_MzTorch:	binclude	"artunc/MZ Background Torch.unc"
+		even
+Art_LzWheel:	binclude	"artunc/LZ Wheel.unc"				; Formerly compressed art as part of the Conveyor object (63).
+		even
+Art_SbzSmoke:	binclude	"artunc/SBZ Background Smoke.unc"
+		even
+
+
+; ---------------------------------------------------------------------------
+; Sprite mappings
+; Moved out of the way of code and data
+; ---------------------------------------------------------------------------
+		include	"_maps/Sonic.asm"
+
+	if SuperMod
+		include	"_maps/Super Sonic.asm"
+	endif
+
+		include	"_maps/Ending Sequence Sonic.asm"
+		include	"_maps/Ending Sequence Emeralds.asm"
+		include	"_maps/Ending Sequence STH.asm"
+		include	"_maps/Try Again & End Eggman.asm"
+		include	"_maps/Bridge.asm"
+		include	"_maps/Swinging Platforms (GHZ).asm"
+		include	"_maps/Swinging Platforms (SLZ).asm"
+		include	"_maps/Spiked Pole Helix.asm"
+		include	"_maps/Platforms (unused).asm"
+		include	"_maps/Platforms (GHZ).asm"
+		include	"_maps/Platforms (SYZ).asm"
+		include	"_maps/Platforms (SLZ).asm"
+		include	"_maps/GHZ Ball.asm"
+		include	"_maps/Collapsing Ledge.asm"
+		include	"_maps/Collapsing Floors.asm"
+		include	"_maps/Scenery.asm"
+		include	"_maps/Unused Switch.asm"
+		include	"_maps/SBZ Small Door.asm"
+		include	"_maps/Ball Hog.asm"
+		include	"_maps/Buzz Bomber Missile Dissolve.asm"
+		include	"_maps/Explosions.asm"
+		include	"_maps/Animals 1.asm"
+		include	"_maps/Animals 2.asm"
+		include	"_maps/Animals 3.asm"
+		include	"_maps/Points.asm"
+		include	"_maps/Crabmeat.asm"
+		include	"_maps/Crabmeat Missile.asm"
+		include	"_maps/Buzz Bomber.asm"
+		include	"_maps/Buzz Bomber Missile.asm"
+		include	"_maps/Rings.asm"		; debug rings, lost rings, and SS rings
+		include	"_maps/Giant Ring.asm"	; Now includes the ring flash
+
+; Split these into seperate files so SonLVL can render monitors properly	
+	if ShieldsMode
+		include	"_maps/Monitor - S3K.asm"
+	else
+		include	"_maps/Monitor.asm"
+	endif
+
+	if SaveProgressMod
+		include	"_maps/Press Start and TM (Menu).asm"
+	else
+		include	"_maps/Press Start and TM.asm"
+	endif
+
+		include	"_maps/Title Screen Sonic.asm"
+		include	"_maps/Chopper.asm"
+		include	"_maps/Jaws.asm"
+		include	"_maps/Burrobot.asm"
+		include	"_maps/MZ Large Grassy Platforms.asm"
+		include	"_maps/Fireballs.asm"
+		include	"_maps/MZ Large Green Glass Blocks.asm"
+		include	"_maps/Chained Stompers.asm"
+		include	"_maps/Sideways Stomper.asm"
+		include	"_maps/Button.asm"
+		include	"_maps/Pushable Blocks.asm"
+		
+		include	"_maps/Game Over.asm"
+
+	; RetroKoH Optimal Title Card Art
+		include "_maps/Zone Title Cards.asm"
+		include	"_maps/Continue Screen.asm"
+
+		if PerfectBonusEnabled
+			if CoolBonusEnabled
+				include "_maps/Got Through Card_BOTH.asm"
+			else
+				include "_maps/Got Through Card_PERFECT.asm"
+			endif
+		elseif CoolBonusEnabled
+			include "_maps/Got Through Card_COOL.asm"
+		else
+			include "_maps/Got Through Card.asm"
+		endif
+		
+		if PerfectBonusEnabled
+			include "_maps/SS Results Card_PERFECT.asm"
+		else
+			include "_maps/SS Results Card.asm"
+		endif
+	; Optimal Title Card Art end
+
+	if SSResultsSlots
+		include	"_maps/SS Result Chaos Emeralds and Frames.asm"
+	else
+		include	"_maps/SS Result Chaos Emeralds.asm"
+	endif
+
+		include	"_maps/Spikes.asm"
+		include	"_maps/Purple Rock.asm"
+		include	"_maps/Smashable Walls.asm"
+
+		include	"_maps/Springs.asm"
+		include	"_maps/Newtron.asm"
+		include	"_maps/Roller.asm"
+		include	"_maps/GHZ Edge Walls.asm"
+		include	"_maps/Flamethrower.asm"
+		include	"_maps/MZ Bricks.asm"
+		include	"_maps/Light.asm"
+		include	"_maps/Bumper.asm"
+
+	switch UpdatedSignposts
+	case 2
+		include	"_maps/Signpost - Hybrid.asm"
+	case 1
+		include	"_maps/Signpost - CD.asm"
+	elsecase
+		include	"_maps/Signpost.asm"
+	endcase
+
+		include	"_maps/Lava Tag.asm"
+		include	"_maps/Lava Geyser.asm"
+		include	"_maps/Wall of Lava.asm"
+		include "_maps/Splats.asm"
+		include	"_maps/Moto Bug.asm"
+		include	"_maps/Yadrin.asm"
+		include	"_maps/Smashable Green Block.asm"
+		include	"_maps/Moving Blocks (MZ and SBZ).asm"
+		include	"_maps/Moving Blocks (LZ).asm"
+		include	"_maps/Basaran.asm"
+		include	"_maps/SYZ Floating Blocks.asm"
+		include "_maps/Horizontal Doors.asm"
+		include "_maps/Vertical Doors.asm"
+		include	"_maps/Spiked Ball and Chain (SYZ).asm"
+		include	"_maps/Spiked Ball and Chain (LZ).asm"
+		include	"_maps/Big Spiked Ball.asm"
+		include	"_maps/SLZ Elevators.asm"
+		include	"_maps/SLZ Circling Platform.asm"
+		include	"_maps/Staircase.asm"
+		include	"_maps/Pylon.asm"
+
+	if AltWaterSurface
+		include "_maps/Water Surface Alt.asm"
+	else
+		include	"_maps/Water Surface.asm"
+	endif
+
+		include	"_maps/Pole that Breaks.asm"
+		include	"_maps/Flapping Door.asm"
+		include	"_maps/Invisible Barriers.asm"
+		include	"_maps/Fan.asm"
+		include	"_maps/Seesaw.asm"
+		include	"_maps/Seesaw Ball.asm"
+		include	"_maps/Bomb Enemy.asm"
+		include	"_maps/Orbinaut.asm"
+		include	"_maps/Harpoon.asm"
+		include	"_maps/LZ Blocks.asm"
+		include	"_maps/LZ Cork.asm"
+		include "_maps/LZ Rising Platform.asm"
+		include	"_maps/Gargoyle.asm"
+		include	"_maps/LZ Conveyor.asm"
+		include	"_maps/Bubbles.asm"
+		include	"_maps/Waterfalls.asm"
+
+	if SuperMod
+		include	"_maps/Super Stars.asm"
+	endif
+
+		include	"_maps/Drowning Countdown.asm"
+		include	"_maps/Shield and Invincibility.asm"
+		include "_maps/Collision Switcher.asm"
+		include	"_maps/Water Splash.asm"
+		include "_maps/Goggles.asm"
+		include	"_maps/Rotating Junction.asm"
+		include	"_maps/Running Disc.asm"
+		include	"_maps/Trapdoor.asm"
+		include	"_maps/SBZ Spinning Platforms.asm"
+		include	"_maps/Saws and Pizza Cutters.asm"
+		include	"_maps/SBZ Stomper.asm"
+		include	"_maps/SBZ Sliding Bar.asm"
+		include "_maps/SBZ3 Large Sliding Platform.asm"
+		include	"_maps/SBZ Vanishing Platforms.asm"
+		include	"_maps/Electrocuter.asm"
+		include	"_maps/Girder Block.asm"
+		include	"_maps/Caterkiller.asm"
+		include	"_maps/Lamppost.asm"
+		include	"_maps/Hidden Bonuses.asm"
+		include	"_maps/Credits.asm"
+		include	"_maps/Boss Ship.asm"
+		include "_maps/Boss Face.asm"
+		include "_maps/Boss Flames.asm"
+		include	"_maps/Boss Items.asm"
+		include	"_maps/SLZ Boss Spikeball.asm"
+		include	"_maps/SYZ Boss Blocks.asm"
+		include	"_maps/Eggman - Scrap Brain 2.asm"
+		include	"_maps/SBZ Eggman's Crumbling Floor.asm"
+		include	"_maps/FZ Damaged Eggmobile.asm"
+		include	"_maps/FZ Eggmobile Legs.asm"
+		include	"_maps/FZ Eggman's Cylinders.asm"
+		include	"_maps/Plasma Ball Launcher.asm"
+		include	"_maps/Plasma Balls.asm"
+		include	"_maps/Prison Capsule.asm"
+
+	if HUDCentiseconds=1	;Mercury HUD Centiseconds
+
+		include	"_maps/HUD (centiseconds).asm"
+
+	if HUDInSpecialStage=1	; Mercury HUD in Special Stage
+		include	"_maps/HUD SS (centiseconds).asm"
+	endif	; HUD in Special Stage End
+	
+	else
+	
+		include	"_maps/HUD.asm"
+
+	if HUDInSpecialStage=1	; Mercury HUD in Special Stage
+		include	"_maps/HUD SS.asm"
+	endif	; HUD in Special Stage End
+	
+	endif	; HUD Centiseconds End
+	
+		include	"_maps/SS R Block.asm"
+		include	"_maps/SS Glass Block.asm"
+		include	"_maps/SS UP Block.asm"
+		include	"_maps/SS DOWN Block.asm"
+		include	"_maps/SS Chaos Emerald 1.asm"
+		include	"_maps/SS Chaos Emerald 2.asm"
+		include	"_maps/SS Chaos Emerald 3.asm"
+		include	"_maps/SS Chaos Emerald 4.asm"
+		include	"_maps/SS Chaos Emerald 5.asm"
+		include	"_maps/SS Chaos Emerald 6.asm"
+	
+	if SuperMod
+		include	"_maps/SS Chaos Emerald 7.asm"
+	endif
+
+		include "_maps/SS Cursor.asm"				; Also used for the Delete Block
+
+; ---------------------------------------------------------------------------
+; Uncompressed graphics
+; ---------------------------------------------------------------------------
+; We only need to add an 'align $20000' at any point where art that is used by DPLCs crosses a 128k boundary
+	align $20000
+
+Art_Sonic:		binclude	"artunc/Sonic.unc"					; Sonic
+		even
+Art_Shield:		binclude	"artunc/Shield - Blue.unc"			; Blue Shield -- RetroKoH VRAM Overhaul
+		even
+Art_Stars:		binclude	"artunc/Invincibility Stars.unc"	; Invincibility Stars -- RetroKoH VRAM Overhaul
+		even
+Art_Goggles:	binclude	"artunc/Goggles.unc"				; Goggles
+		even
+
+	if InstashieldEnabled
+Art_Insta:		binclude	"artunc/Shield - Insta.unc"
+		even
+	endif
+
+	if ShieldsMode
+Art_Shield_F:	binclude	"artunc/Shield - Flame.unc"
+		even
+Art_Shield_B:	binclude	"artunc/Shield - Bubble.unc"
+		even
+Art_Shield_L:	binclude	"artunc/Shield - Lightning.unc"
+		even
+Art_Shield_L2:	binclude	"artunc/Shield - Lightning Sparks.unc"
+		even
+	endif
+
+	switch UpdatedSignposts
+	case 2
+Art_Signpost:	binclude	"artunc/Signpost - Hybrid.unc"		; End-of-level Signpost -- RetroKoH VRAM Overhaul
+	case 1
+Art_Signpost:	binclude	"artunc/Signpost - CD.unc"			; End-of-level Signpost -- RetroKoH VRAM Overhaul
+	elsecase
+Art_Signpost:	binclude	"artunc/Signpost.unc"				; End-of-level Signpost -- RetroKoH VRAM Overhaul
+	endcase
+		even
+
+Art_BigRing:	binclude	"artunc/Giant Ring.unc"				; Giant Ring -- RetroKoH VRAM Overhaul
+		even
+
+	if (SpinDashEnabled|SkidDustEnabled)
+Art_Effects:	binclude	"artunc/Dust Effects.unc"			; Spindash/Skid Dust
+		even
+				include "_maps/Effects.asm"
+	endif
+
+	if RandomMonitors
+Art_Mon_Rand:	binclude	"artunc/Monitors - Random.unc"		; Monitor Art Mod
+		even
+	endif
+
+	; RetroKoH Optimal Title Cards for VRAM/SpritePiece Reduction
+	include "artunc/Title and End Cards/Art Includes.asm"
+
+Art_TimeOver:	binclude	"artunc/Time Over.unc"				; time over (TI) -- RetroKoH VRAM Overhaul
+Art_TimeOver_End:	even
+
+; We only need to add an 'align $20000' at any point where art that is used by DPLCs crosses a 128k boundary
+	align $20000
+	if SuperMod
+Art_SuperSonic:		binclude	"artunc/Super Sonic.unc"		; Sonic
+		even
+
+Art_SuperStars:	binclude	"artunc/Super Sonic Stars.unc"
+Art_SuperStars_End:	even
+	endif
+
+Art_TitleSonic:	binclude	"artunc/Title Screen Sonic.unc"		; Title Sonic -- RetroKoH VRAM Overhaul
+		even
+
+Art_BossFace:	binclude	"artunc/Boss - Face.unc"
+		even
+
+Art_BossFlame:	binclude	"artunc/Boss - Exhaust Flame.unc"
+		even
+
+; ---------------------------------------------------------------------------
+; Level	layout index -- MJ: unused data and BG data have been stripped out
+; Offsets are now long-length to allow for more efficient loading - RetroKoH
+; If you add a TON of entries and NEED word-length offsets, use the alternate
+; loading method commented out in LevelLayoutLoad (Credit: Vladikcomper)
+; ---------------------------------------------------------------------------
+Level_Index:
+		; GHZ
+		dc.l Level_GHZ1
+		dc.l Level_GHZ2
+		dc.l Level_GHZ3
+		dc.l Level_Null
+		; LZ
+		dc.l Level_LZ1
+		dc.l Level_LZ2
+		dc.l Level_LZ3
+		dc.l Level_SBZ3
+		; MZ
+		dc.l Level_MZ1
+		dc.l Level_MZ2
+		dc.l Level_MZ3
+		dc.l Level_Null
+		; SLZ
+		dc.l Level_SLZ1
+		dc.l Level_SLZ2
+		dc.l Level_SLZ3
+		dc.l Level_Null
+		; SYZ
+		dc.l Level_SYZ1
+		dc.l Level_SYZ2
+		dc.l Level_SYZ3
+		dc.l Level_Null
+		; SBZ
+		dc.l Level_SBZ1
+		dc.l Level_SBZ2
+		dc.l Level_SBZ2
+		dc.l Level_Null
+		zonewarning Level_Index,16
+		; Ending
+		dc.l Level_End
+		dc.l Level_End
+		dc.l Level_Null
+		dc.l Level_Null
+
+Level_Null:
+
+Level_GHZ1:	binclude	"levels/ghz1.kos"
+		even
+Level_GHZ2:	binclude	"levels/ghz2.kos"
+		even
+Level_GHZ3:	binclude	"levels/ghz3.kos"
+		even
+
+Level_LZ1:	binclude	"levels/lz1.kos"
+		even
+Level_LZ2:	binclude	"levels/lz2.kos"
+		even
+Level_LZ3:	binclude	"levels/lz3.kos"
+		even
+Level_SBZ3:	binclude	"levels/sbz3.kos"
+		even
+
+Level_MZ1:	binclude	"levels/mz1.kos"
+		even
+Level_MZ2:	binclude	"levels/mz2.kos"
+		even
+Level_MZ3:	binclude	"levels/mz3.kos"
+		even
+
+Level_SLZ1:	binclude	"levels/slz1.kos"
+		even
+Level_SLZ2:	binclude	"levels/slz2.kos"
+		even
+Level_SLZ3:	binclude	"levels/slz3.kos"
+		even
+
+Level_SYZ1:	binclude	"levels/syz1.kos"
+		even
+Level_SYZ2:	binclude	"levels/syz2.kos"
+		even
+Level_SYZ3:	binclude	"levels/syz3.kos"
+		even
+
+Level_SBZ1:	binclude	"levels/sbz1.kos"
+		even
+Level_SBZ2:	binclude	"levels/sbz2.kos"
+		even
+
+Level_End:	binclude	"levels/ending.kos"
+		even
+
+		align	$100
+
+; ---------------------------------------------------------------------------
+; Sprite locations index
+; Offsets are now long-length to allow for more efficient loading - RetroKoH
+; If you add a TON of entries and NEED word-length offsets, use the alternate
+; loading method commented out in Object Manager.asm (Credit: Vladikcomper)
+; ---------------------------------------------------------------------------
+ObjPos_Index:
+		; GHZ
+		dc.l ObjPos_GHZ1
+		dc.l ObjPos_GHZ2
+		dc.l ObjPos_GHZ3
+		dc.l ObjPos_Null
+		; LZ
+		dc.l ObjPos_LZ1
+		dc.l ObjPos_LZ2
+		dc.l ObjPos_LZ3
+		dc.l ObjPos_SBZ3
+		; MZ
+		dc.l ObjPos_MZ1
+		dc.l ObjPos_MZ2
+		dc.l ObjPos_MZ3
+		dc.l ObjPos_Null
+		; SLZ
+		dc.l ObjPos_SLZ1
+		dc.l ObjPos_SLZ2
+		dc.l ObjPos_SLZ3
+		dc.l ObjPos_Null
+		; SYZ
+		dc.l ObjPos_SYZ1
+		dc.l ObjPos_SYZ2
+		dc.l ObjPos_SYZ3
+		dc.l ObjPos_Null
+		; SBZ
+		dc.l ObjPos_SBZ1
+		dc.l ObjPos_SBZ2
+		dc.l ObjPos_FZ
+		dc.l ObjPos_Null
+		zonewarning ObjPos_Index,$10
+		; Ending
+		dc.l ObjPos_End
+		dc.l ObjPos_End
+		dc.l ObjPos_End
+		dc.l ObjPos_End
+		; --- Put extra object data here. ---
+ObjPosLZPlatform_Index:
+		dc.l ObjPos_LZ1pf1, ObjPos_LZ1pf2
+		dc.l ObjPos_LZ2pf1, ObjPos_LZ2pf2
+		dc.l ObjPos_LZ3pf1, ObjPos_LZ3pf2
+		dc.l ObjPos_LZ1pf1, ObjPos_LZ1pf2
+ObjPosSBZPlatform_Index:
+		dc.l ObjPos_SBZ1pf1, ObjPos_SBZ1pf2
+		dc.l ObjPos_SBZ1pf3, ObjPos_SBZ1pf4
+		dc.l ObjPos_SBZ1pf5, ObjPos_SBZ1pf6
+		dc.l ObjPos_SBZ1pf1, ObjPos_SBZ1pf2
+
+		dc.b $FF, $FF, 0, 0, 0,	0
+
+	if ShieldsMode
+ObjPos_GHZ1:	binclude	"objpos/S3K Monitors/ghz1.bin"
+		even
+ObjPos_GHZ2:	binclude	"objpos/S3K Monitors/ghz2.bin"
+		even
+ObjPos_GHZ3:	binclude	"objpos/S3K Monitors/ghz3.bin"
+		even
+ObjPos_LZ1:		binclude	"objpos/S3K Monitors/lz1.bin"
+		even
+ObjPos_LZ2:		binclude	"objpos/S3K Monitors/lz2.bin"
+		even
+ObjPos_LZ3:		binclude	"objpos/S3K Monitors/lz3.bin"
+		even
+ObjPos_MZ1:		binclude	"objpos/S3K Monitors/mz1.bin"
+		even
+ObjPos_MZ2:		binclude	"objpos/S3K Monitors/mz2.bin"
+		even
+ObjPos_MZ3:		binclude	"objpos/S3K Monitors/mz3.bin"
+		even
+ObjPos_SLZ1:	binclude	"objpos/S3K Monitors/slz1.bin"
+		even
+ObjPos_SLZ2:	binclude	"objpos/S3K Monitors/slz2.bin"
+		even
+ObjPos_SLZ3:	binclude	"objpos/S3K Monitors/slz3.bin"
+		even
+ObjPos_SYZ1:	binclude	"objpos/S3K Monitors/syz1.bin"
+		even
+ObjPos_SYZ2:	binclude	"objpos/S3K Monitors/syz2.bin"
+		even
+ObjPos_SYZ3:	binclude	"objpos/S3K Monitors/syz3.bin"
+		even
+ObjPos_SBZ1:	binclude	"objpos/S3K Monitors/sbz1.bin"
+		even
+ObjPos_SBZ2:	binclude	"objpos/S3K Monitors/sbz2.bin"
+		even
+
+	else
+ObjPos_GHZ1:	binclude	"objpos/ghz1.bin"
+		even
+ObjPos_GHZ2:	binclude	"objpos/ghz2.bin"
+		even
+ObjPos_GHZ3:	binclude	"objpos/ghz3.bin"
+		even
+ObjPos_LZ1:		binclude	"objpos/lz1.bin"
+		even
+ObjPos_LZ2:		binclude	"objpos/lz2.bin"
+		even
+ObjPos_LZ3:		binclude	"objpos/lz3.bin"
+		even
+ObjPos_MZ1:		binclude	"objpos/mz1.bin"
+		even
+ObjPos_MZ2:		binclude	"objpos/mz2.bin"
+		even
+ObjPos_MZ3:		binclude	"objpos/mz3.bin"
+		even
+ObjPos_SLZ1:	binclude	"objpos/slz1.bin"
+		even
+ObjPos_SLZ2:	binclude	"objpos/slz2.bin"
+		even
+ObjPos_SLZ3:	binclude	"objpos/slz3.bin"
+		even
+ObjPos_SYZ1:	binclude	"objpos/syz1.bin"
+		even
+ObjPos_SYZ2:	binclude	"objpos/syz2.bin"
+		even
+ObjPos_SYZ3:	binclude	"objpos/syz3.bin"
+		even
+ObjPos_SBZ1:	binclude	"objpos/sbz1.bin"
+		even
+ObjPos_SBZ2:	binclude	"objpos/sbz2.bin"
+		even
+	endif
+
+ObjPos_SBZ3:	binclude	"objpos/sbz3.bin"
+		even
+ObjPos_FZ:		binclude	"objpos/fz.bin"
+		even
+ObjPos_LZ1pf1:	binclude	"objpos/lz1pf1.bin"
+		even
+ObjPos_LZ1pf2:	binclude	"objpos/lz1pf2.bin"
+		even
+ObjPos_LZ2pf1:	binclude	"objpos/lz2pf1.bin"
+		even
+ObjPos_LZ2pf2:	binclude	"objpos/lz2pf2.bin"
+		even
+ObjPos_LZ3pf1:	binclude	"objpos/lz3pf1.bin"
+		even
+ObjPos_LZ3pf2:	binclude	"objpos/lz3pf2.bin"
+		even
+ObjPos_SBZ1pf1:	binclude	"objpos/sbz1pf1.bin"
+		even
+ObjPos_SBZ1pf2:	binclude	"objpos/sbz1pf2.bin"
+		even
+ObjPos_SBZ1pf3:	binclude	"objpos/sbz1pf3.bin"
+		even
+ObjPos_SBZ1pf4:	binclude	"objpos/sbz1pf4.bin"
+		even
+ObjPos_SBZ1pf5:	binclude	"objpos/sbz1pf5.bin"
+		even
+ObjPos_SBZ1pf6:	binclude	"objpos/sbz1pf6.bin"
+		even
+ObjPos_End:		binclude	"objpos/ending.bin"
+		even
+ObjPos_Null:	dc.b $FF, $FF, 0, 0, 0, 0
+
+		rept $63C
+		dc.b $FF
+		endm
+
+; --------------------------------------------------------------------------------------
+; Offset index of ring locations - RetroKoH S3K Rings Manager
+; Offsets are now long-length to allow for more efficient loading - RetroKoH
+; If you add a TON of entries and NEED word-length offsets, use the alternate
+; loading method commented out in RingsManager.asm (Credit: Vladikcomper)
+; --------------------------------------------------------------------------------------
+RingPos_Index:
+		; GHZ
+		dc.l RingPos_GHZ1
+		dc.l RingPos_GHZ2
+		dc.l RingPos_GHZ3
+		dc.l RingPos_Null
+		; LZ
+		dc.l RingPos_LZ1
+		dc.l RingPos_LZ2
+		dc.l RingPos_LZ3
+		dc.l RingPos_SBZ3
+		; MZ
+		dc.l RingPos_MZ1
+		dc.l RingPos_MZ2
+		dc.l RingPos_MZ3
+		dc.l RingPos_Null
+		; SLZ
+		dc.l RingPos_SLZ1
+		dc.l RingPos_SLZ2
+		dc.l RingPos_SLZ3
+		dc.l RingPos_Null
+		; SYZ
+		dc.l RingPos_SYZ1
+		dc.l RingPos_SYZ2
+		dc.l RingPos_SYZ3
+		dc.l RingPos_Null
+		; SBZ
+		dc.l RingPos_SBZ1
+		dc.l RingPos_SBZ2
+		dc.l RingPos_Null
+		dc.l RingPos_Null
+		zonewarning RingPos_Index,$10
+		; Ending
+		dc.l RingPos_Null
+		dc.l RingPos_Null
+		dc.l RingPos_Null
+		dc.l RingPos_Null
+
+RingPos_GHZ1:	binclude	"ringpos/ghz1.bin"
+		even
+RingPos_GHZ2:	binclude	"ringpos/ghz2.bin"
+		even
+RingPos_GHZ3:	binclude	"ringpos/ghz3.bin"
+		even
+RingPos_LZ1:	binclude	"ringpos/lz1.bin"
+		even
+RingPos_LZ2:	binclude	"ringpos/lz2.bin"
+		even
+RingPos_LZ3:	binclude	"ringpos/lz3.bin"
+		even
+RingPos_SBZ3:	binclude	"ringpos/sbz3.bin"
+		even
+RingPos_MZ1:	binclude	"ringpos/mz1.bin"
+		even
+RingPos_MZ2:	binclude	"ringpos/mz2.bin"
+		even
+RingPos_MZ3:	binclude	"ringpos/mz3.bin"
+		even
+RingPos_SLZ1:	binclude	"ringpos/slz1.bin"
+		even
+RingPos_SLZ2:	binclude	"ringpos/slz2.bin"
+		even
+RingPos_SLZ3:	binclude	"ringpos/slz3.bin"
+		even
+RingPos_SYZ1:	binclude	"ringpos/syz1.bin"
+		even
+RingPos_SYZ2:	binclude	"ringpos/syz2.bin"
+		even
+RingPos_SYZ3:	binclude	"ringpos/syz3.bin"
+		even
+RingPos_SBZ1:	binclude	"ringpos/sbz1.bin"
+		even
+RingPos_SBZ2:	binclude	"ringpos/sbz2.bin"
+		even
+RingPos_Null:	dc.b 0, 0, 0, 0, $FF, $FF, $FF, $FF
+
+
+		rept $63C
+		dc.b $FF
+		endm
+
+SoundDriver:	include "s1.sounddriver.asm"
+
+; end of 'ROM'
+		even
+
+; ==============================================================
+; --------------------------------------------------------------
+; Debugging modules
+; --------------------------------------------------------------
+
+   include   "ErrorHandler.asm"
+
+; --------------------------------------------------------------
+; WARNING!
+;	DO NOT put any data from now on! DO NOT use ROM padding!
+;	Symbol data should be appended here after ROM is compiled
+;	by ConvSym utility, otherwise debugger modules won't be able
+;	to resolve symbol names.
+; --------------------------------------------------------------
+EndOfRom:
+
+		END
