@@ -31,6 +31,8 @@ GM_Special:
 		clearRAM v_levelvariables
 		clearRAM v_timingvariables
 		clearRAM v_ngfx_buffer
+		
+		bclr	#7,(v_continues).w					; prevents CONTINUE banner from reappearing
 
 		moveq	#0,d0
 		move.b	d0,(f_water_pal_full).w

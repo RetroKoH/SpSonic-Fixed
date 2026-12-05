@@ -587,6 +587,9 @@ VBlank_Unused:
 
 ; $10 - PauseGame> Pause_Loop
 VBlank_Pause:
+		cmpi.b	#id_Special,(v_gamemode).w
+		bne.w	ReadPad_Palette_Sprites_HScroll
+
 VBlank_Special:
 		stopZ80
 		waitZ80
@@ -3037,8 +3040,6 @@ SS_7:		binclude	"sslayout/7.eni"
 ; ---------------------------------------------------------------------------
 ; Uncompressed graphics
 ; ---------------------------------------------------------------------------
-; We only need to add an 'align $20000' at any point where art that is used by DPLCs crosses a 128k boundary
-	align $20000
 
 Art_Sonic:		binclude	"artunc/Sonic.unc"					; Sonic
 		even
