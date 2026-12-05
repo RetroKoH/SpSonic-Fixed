@@ -1425,40 +1425,6 @@ WaitForVBla:
 		include	"_incObj/sub CalcSine.asm"
 		include	"_incObj/sub CalcAngle.asm"
 
-	if ~~AmbienceMode
-; ---------------------------------------------------------------------------
-; Music	playlist
-; ---------------------------------------------------------------------------
-	if DynamicBGMs
-
-MusicList:
-		dc.b bgm_GHZ1, bgm_GHZ2, bgm_GHZ3, bgm_GHZ1	; GHZ
-		dc.b bgm_LZ1, bgm_LZ2, bgm_LZ3, bgm_SBZ3	; LZ	(SBZ3 is actually LZ4)
-		dc.b bgm_MZ1, bgm_MZ2, bgm_MZ3, bgm_MZ1		; MZ
-		dc.b bgm_SLZ1, bgm_SLZ2, bgm_SLZ3, bgm_SLZ1	; SLZ
-		dc.b bgm_SYZ1, bgm_SYZ2, bgm_SYZ3, bgm_SYZ1	; SYZ
-		dc.b bgm_SBZ1, bgm_SBZ2, bgm_FZ, bgm_SBZ1	; SBZ	(FZ is actually SBZ3)
-		zonewarning MusicList,4
-		dc.b bgm_FZ, bgm_FZ, bgm_FZ, bgm_FZ			; Final Zone (Never used w/ Ending)
-		even
-
-	else
-
-MusicList:
-		dc.b bgm_GHZ	; GHZ
-		dc.b bgm_LZ		; LZ
-		dc.b bgm_MZ		; MZ
-		dc.b bgm_SLZ	; SLZ
-		dc.b bgm_SYZ	; SYZ
-		dc.b bgm_SBZ	; SBZ
-		zonewarning MusicList,1
-		dc.b bgm_FZ		; Final Zone (Never used w/ Ending)
-		even
-
-	endif
-; ===========================================================================
-	endif
-
 ; ---------------------------------------------------------------------------
 ; Queue ring frame graphics loading
 ; ---------------------------------------------------------------------------
@@ -2374,14 +2340,6 @@ Nem_SegaLogo:	binclude	"artnem/Sega Logo.nem" ; large Sega logo
 			even
 Eni_SegaLogo:	binclude	"tilemaps/Sega Logo.eni" ; large Sega logo (mappings)
 			even
-
-	if ChunksInROM=1	;Mercury Chunks In ROM
-Eni_Title:	binclude	"tilemaps_u/Title Screen.bin" ; title screen foreground (mappings)
-		even
-	else
-Eni_Title:	binclude	"tilemaps/Title Screen.eni" ; title screen foreground (mappings)
-		even
-	endif	;Chunks In ROM
 
 
 	if SaveProgressMod=1

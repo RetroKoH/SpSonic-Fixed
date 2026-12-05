@@ -79,53 +79,13 @@ SpeedUpIndex:
 ; Music	Pointers
 ; ---------------------------------------------------------------------------
 MusicIndex:
-
-	if DynamicBGMs
-; -----------------------------------------------------------------------
-ptr_mus01:	dc.l Music01
-ptr_mus01b:	dc.l Music01b
-ptr_mus01c:	dc.l Music01c
-ptr_mus02:	dc.l Music02
-ptr_mus02b:	dc.l Music02b
-ptr_mus02c:	dc.l Music02c
-ptr_mus03:	dc.l Music03
-ptr_mus03b:	dc.l Music03b
-ptr_mus03c:	dc.l Music03c
-ptr_mus04:	dc.l Music04
-ptr_mus04b:	dc.l Music04b
-ptr_mus04c:	dc.l Music04c
-ptr_mus05:	dc.l Music05
-ptr_mus05b:	dc.l Music05b
-ptr_mus05c:	dc.l Music05c
-ptr_mus06:	dc.l Music06
-ptr_mus06b:	dc.l Music06b
-ptr_mus06c:	dc.l Music06c
-; ------------------------------------------------------------------------
-	else
-; ------------------------------------------------------------------------
 ptr_mus01:	dc.l Music01
 ptr_mus02:	dc.l Music02
 ptr_mus03:	dc.l Music03
 ptr_mus04:	dc.l Music04
 ptr_mus05:	dc.l Music05
 ptr_mus06:	dc.l Music06
-; ------------------------------------------------------------------------
-	endif
-
 ptr_mus07:	dc.l Music07
-ptr_mus08:	dc.l Music08
-ptr_mus09:	dc.l Music09
-ptr_mus0A:	dc.l Music0A
-ptr_mus0B:	dc.l Music0B
-ptr_mus0C:	dc.l Music0C
-ptr_mus0D:	dc.l Music0D
-ptr_mus0E:	dc.l Music0E
-ptr_mus0F:	dc.l Music0F
-ptr_mus10:	dc.l Music10
-ptr_mus11:	dc.l Music11
-ptr_mus12:	dc.l Music12
-ptr_mus13:	dc.l Music13
-ptr_mus14:	dc.l Music14
 ptr_musend
 ; ---------------------------------------------------------------------------
 ; Priority of sound. New music or SFX must have a priority higher than or equal
@@ -2758,64 +2718,19 @@ SonicDriverVer = 1 ; Tell SMPS2ASM that we're using Sonic 1's driver.
 ; ---------------------------------------------------------------------------
 ; Music data (Includes pointers for DynamicBGMs toggle)
 ; ---------------------------------------------------------------------------
-Music01:
-Music01b:
-Music01c:
-		include	"sound/music/Mus01 - GHZ.asm"
+Music01:	include	"sound/music/Mus01 - Special Stage.asm"
 		even
-Music02:
-Music02b:
-Music02c:
-		include	"sound/music/Mus02 - LZ.asm"
+Music02:	include	"sound/music/Mus02 - Invincibility.asm"
 		even
-Music03:
-Music03b:
-Music03c:
-		include	"sound/music/Mus03 - MZ.asm"
+Music03:	include	"sound/music/Mus03 - Extra Life.asm"
 		even
-Music04:
-Music04b:
-Music04c:
-		include	"sound/music/Mus04 - SLZ.asm"
+Music04:	include	"sound/music/Mus04 - Boss.asm"
 		even
-Music05:
-Music05b:
-Music05c:
-		include	"sound/music/Mus05 - SYZ.asm"
+Music05:	include	"sound/music/Mus05 - Sonic Got Through.asm"
 		even
-Music06:
-Music06b:
-Music06c:
-		include	"sound/music/Mus06 - SBZ.asm"
+Music06:	include	"sound/music/Mus06 - Game Over.asm"
 		even
-
-Music07:	include	"sound/music/Mus07 - Invincibility.asm"
-		even
-Music08:	include	"sound/music/Mus08 - Extra Life.asm"
-		even
-Music09:	include	"sound/music/Mus09 - Special Stage.asm"
-		even
-Music0A:	include	"sound/music/Mus0A - Title Screen.asm"
-		even
-Music0B:	include	"sound/music/Mus0B - Ending.asm"
-		even
-Music0C:	include	"sound/music/Mus0C - Boss.asm"
-		even
-Music0D:	include	"sound/music/Mus0D - FZ.asm"
-		even
-Music0E:	include	"sound/music/Mus0E - Sonic Got Through.asm"
-		even
-Music0F:	include	"sound/music/Mus0F - Game Over.asm"
-		even
-Music10:	include	"sound/music/Mus10 - Continue Screen.asm"
-		even
-Music11:	include	"sound/music/Mus11 - Credits.asm"
-		even
-Music12:	include	"sound/music/Mus12 - Drowning.asm"
-		even
-Music13:	include	"sound/music/Mus13 - Get Emerald.asm"
-		even
-Music14:	include	"sound/music/Mus14 - Options.asm"
+Music07:	include	"sound/music/Mus07 - Get Emerald.asm"
 		even
 
 ; ---------------------------------------------------------------------------
