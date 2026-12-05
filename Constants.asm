@@ -462,143 +462,8 @@ flg__Last:		equ ((ptr_flgend-Sound_ExIndex-4)/4)+flg__First
 
 		include "_maps/Sonic Sprite Constants.asm"
 
-; Boss locations
-; The main values are based on where the camera boundaries mainly lie
-; The end values are where the camera scrolls towards after defeat
-boss_ghz_x:		equ $2960		; Green Hill Zone
-boss_ghz_y:		equ $300
-boss_ghz_end:	equ boss_ghz_x+$160
-
-boss_lz_x:		equ $1DE0		; Labyrinth Zone
-boss_lz_y:		equ $C0
-boss_lz_end:	equ boss_lz_x+$250
-
-boss_mz_x:		equ $1800		; Marble Zone
-boss_mz_y:		equ $210
-boss_mz_end:	equ boss_mz_x+$160
-
-boss_slz_x:		equ $2000		; Star Light Zone
-boss_slz_y:		equ $210
-boss_slz_end:	equ boss_slz_x+$160
-
-boss_syz_x:		equ $2C00		; Spring Yard Zone
-boss_syz_y:		equ $4CC
-boss_syz_end:	equ boss_syz_x+$140
-
-boss_sbz2_x:	equ $2050		; Scrap Brain Zone Act 2 Cutscene
-boss_sbz2_y:	equ $510
-
-boss_fz_x:		equ $2450		; Final Zone
-boss_fz_y:		equ $510
-boss_fz_end:	equ boss_fz_x+$2B0
-
 ; Tile VRAM Locations
-; Shared
-ArtTile_GHZ_MZ_Swing:			equ $39C				; ✓ -- GHZ and MZ
-ArtTile_Fireball:				equ $3AA				; ✓ -- MZ and SLZ
-ArtTile_Crabmeat:				equ $3C2				; ✓ -- GHZ and SYZ
-ArtTile_Buzz_Bomber:			equ $406				; ✓ -- GHZ, MZ, SYZ
-ArtTile_Orbinaut:				equ $40A				; ✓ -- LZ and SLZ
-ArtTile_Button:					equ $43D				; ✓ -- MZ, SYZ, LZ
-ArtTile_Caterkiller:			equ $445				; ✓ -- MZ, SYZ and SBZ
-ArtTile_Yadrin:					equ $455				; ✓ -- MZ and SYZ
-ArtTile_Bomb:					equ $455				; ✓ -- SLZ and SBZ
 
-; Green Hill Zone
-ArtTile_GHZ_Flower_4:			equ $340				; ✓ animtiles4
-ArtTile_GHZ_Flower_Stalk:		equ $358				; ✓ 4
-ArtTile_GHZ_Sunflower:			equ $35C				; ✓ Uncompressed: 16
-ArtTile_GHZ_Purple_Flower:		equ $36C				; ✓ Uncompressed: 12
-ArtTile_GHZ_Waterfall:			equ $378				; ✓ Uncompressed: 8
-ArtTile_GHZ_Flower_3:			equ $380				; ✓ animtiles5
-ArtTile_GHZ_Big_Flower_2:		equ $390				; ✓ animtiles6
-; ===== IN-GAME LEVEL OBJECTS ====================
-ArtTile_GHZ_Purple_Rock:		equ $33E				; ✓
-ArtTile_GHZ_Spike_Pole:			equ $380				; ✓
-ArtTile_GHZ_Bridge:				equ $392				; ✓
-ArtTile_GHZ_Smashable_Wall:		equ $3AA				; ✓
-ArtTile_GHZ_Edge_Wall:			equ $3B6				; ✓
-ArtTile_Chopper:				equ $43D				; ✓
-ArtTile_GHZ_Giant_Ball:			equ $462				; ✓
-ArtTile_Newtron:				equ $488				; ✓
-ArtTile_Moto_Bug:				equ $4DD				; ✓
-
-; Marble Zone
-ArtTile_MZ_Animated_Magma:		equ $297				; ✓ Uncompressed: 16
-ArtTile_MZ_Animated_Lava:		equ $2A7				; ✓ Uncompressed: 8
-ArtTile_MZ_Torch:				equ $2AF				; ✓ Uncompressed: 6
-ArtTile_MZ_Lava:				equ $2B5				; ✓
-ArtTile_MZ_Spike_Stomper:		equ $351				; ✓
-ArtTile_Basaran:				equ $3D6				; ✓
-ArtTile_MZ_Glass_Pillar:		equ $492				; ✓
-ArtTile_MZ_Block:				equ $4AC				; ✓
-ArtTile_MZ_UFO:					equ $4F2				; Uncompressed: 8
-
-; Spring Yard Zone
-ArtTile_SYZ_Big_Spikeball:		equ $372				; ✓ (Actually also used in SBZ)
-ArtTile_SYZ_Bumper:				equ $38A				; ✓
-ArtTile_Splats:					equ $3A0				; ✓
-ArtTile_SYZ_Spikeball_Chain:	equ $492				; ✓
-ArtTile_Roller:					equ $496				; ✓
-
-; Labyrinth Zone
-ArtTile_LZ_Block_1:				equ $1C6				; ✓
-ArtTile_LZ_Block_2:				equ $1D6				; ✓
-ArtTile_LZ_Waterfall:			equ $23E				; ✓
-ArtTile_LZ_Gargoyle:			equ $2AB				; ✓
-ArtTile_LZ_Spikeball_Chain:		equ $2CC				; ✓
-ArtTile_LZ_Flapping_Door:		equ $2E4				; ✓
-ArtTile_LZ_Bubbles:				equ $304				; ✓
-ArtTile_LZ_Moving_Block:		equ $378				; ✓
-ArtTile_LZ_Door:				equ $380				; ✓
-ArtTile_LZ_Harpoon:				equ $388				; ✓
-ArtTile_LZ_Push_Block:			equ $392				; ✓ -- Appears to be correct
-ArtTile_LZ_Blocks:				equ $39A				; ✓
-ArtTile_LZ_Conveyor_Wheel:		equ $3AA				; ✓ (Now only $10 tiles here)
-ArtTile_LZ_Conveyor_Ptfm:		equ $3BA				; ✓ (Only 8 tiles here)
-ArtTile_LZ_Water_Surface:		equ $3C2				; ✓ (Moved down; might make dynamic)
-ArtTile_LZ_Rising_Platform:		equ $3F2				; ✓
-ArtTile_LZ_Cork:				equ $429				; ✓
-ArtTile_LZ_Sonic_Drowning:		equ $440				; For now, leave this alone.
-ArtTile_LZ_Pole:				equ $445				; ✓
-ArtTile_Jaws:					equ $44D				; ✓
-ArtTile_Burrobot:				equ $46D				; ✓
-ArtTile_Splash:					equ $4C5				; ✓ - Temporary Location
-
-; Star Light Zone
-ArtTile_SLZ_Pylon:				equ $36A				; ✓
-ArtTile_SLZ_Seesaw:				equ $37A				; ✓
-ArtTile_SLZ_Spikeball:			equ $3D6				; ✓ 
-ArtTile_SLZ_Swing:				equ $3E8				; ✓
-ArtTile_SLZ_Fan:				equ $429				; ✓
-ArtTile_SLZ_Shrapnel:			equ $47C				; ✓ -- For boss
-ArtTile_SLZ_Fireball_Launcher:	equ $47E				; ✓
-ArtTile_SLZ_Smashable_Wall:		equ $486				; ✓
-ArtTile_SLZ_Collapsing_Floor:	equ $48E				; ✓
-
-; Scrap Brain Zone
-ArtTile_SBZ_Smoke_Puff_1:		equ $2A9				; ✓
-ArtTile_SBZ_Smoke_Puff_2:		equ $2B5				; ✓
-ArtTile_SBZ_Moving_Block_Short:	equ $2C1				; ✓
-ArtTile_SBZ_Door:				equ $2E9				; ✓
-ArtTile_SBZ_Girder:				equ $2F1				; ✓
-ArtTile_Ball_Hog:				equ $303				; ✓
-ArtTile_SBZ_Saw:				equ $332				; ✓ SBZCutter
-ArtTile_SBZ_Vanishing_Block:	equ $356				; ✓
-ArtTile_SBZ_Trap_Door:			equ $396				; ✓
-ArtTile_SBZ_Horizontal_Door:	equ $3C7				; ✓
-ArtTile_SBZ_Collapsing_Floor:	equ $3D6				; ✓ Used Twice
-ArtTile_SBZ_Moving_Block_Long:	equ $3DE				; ✓
-ArtTile_SBZ_Electric_Orb:		equ $3ED				; ✓
-ArtTile_SBZ_Spinning_Platform:	equ $401				; ✓
-ArtTile_SBZ_Flamethrower:		equ $47E				; ✓
-ArtTile_SBZ_Disc:				equ $49A				; ✓ SBZWheel1
-ArtTile_SBZ_Junction:			equ $49E				; ✓ SBZWheel2
-
-; Final Zone
-ArtTile_FZ_Boss:				equ $300
-ArtTile_FZ_Eggman_Fleeing:		equ $3A0
-ArtTile_FZ_Eggman_No_Vehicle:	equ $470
 
 ; General Level Art
 ArtTile_Level:					equ $000
@@ -684,19 +549,25 @@ ArtTile_Try_Again_Eggman:		equ $3E1
 ArtTile_SS_Background_Clouds:	equ $000
 ArtTile_SS_Background_Fish:		equ $051
 ArtTile_SS_Wall:				equ $142
-ArtTile_SS_HUD:					equ $1F9
-ArtTile_SS_Plane_1:				equ $200				; Check this
-ArtTile_SS_Lives:				equ $22F
-ArtTile_SS_Bumper:				equ $23B
-ArtTile_SS_Goal:				equ $251
-ArtTile_SS_Up_Down:				equ $263
-ArtTile_SS_R_Block:				equ $2F0
+ArtTile_SS_HUD:					equ $158
+ArtTile_SS_Lives:				equ $18C
+ArtTile_SS_Bumper:				equ $198
+ArtTile_SS_Goal:				equ $1AE
+ArtTile_SS_Up_Down:				equ $1C0
+ArtTile_SS_R_Block:				equ $1DB
+ArtTile_SS_Extra_Life:			equ $1E4
+ArtTile_SS_Emerald_Sparkle:		equ $1ED
+ArtTile_SS_Red_White_Block:		equ $1F6
+
+;1F9
+ArtTile_SS_Plane_1:				equ $200				; 200-22E (Check this)
+
+ArtTile_SS_Ghost_Block:			equ $230
+
+
+;280-300 reserved
 ArtTile_SS_Plane_2:				equ $300				; Check this
-ArtTile_SS_Extra_Life:			equ $370
-ArtTile_SS_Emerald_Sparkle:		equ $3F0
 ArtTile_SS_Plane_3:				equ $400				; Check this
-ArtTile_SS_Red_White_Block:		equ $470
-ArtTile_SS_Ghost_Block:			equ $4F0
 ArtTile_SS_Plane_4:				equ $500				; Check this
 ArtTile_SS_W_Block:				equ $570
 ArtTile_SS_Glass:				equ $5F0
