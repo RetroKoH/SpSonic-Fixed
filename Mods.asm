@@ -26,7 +26,7 @@ S3KDoubleJump: = (InstashieldEnabled|ShieldsMode)>0
 ; Name: 7th Emerald and Super Sonic (Incomplete: Minor Bugfixes)
 ; Credit: RetroKoH (Palette Credit: Clownacy)
 ; Function: Adds 7th Special Stage, 7th Emerald and Super Sonic Form
-SuperMod: = 0
+SuperMod: = 1
 ; Add sub-toggles for the following:
 	; 7th emerald
 	; separate button transformation
@@ -43,69 +43,10 @@ SuperMod: = 0
 ; Function: All monitors are randomized a la Sonic 2 (2P)
 RandomMonitors: = 0
 
-; Name: GHZ Boss Battle Delay
-; Credit: RetroKoH
-; Function: You cannot hit Eggman until he lowers the wrecking ball, per the 2013 remake and Origins
-GHZBossDelay: = 0						; if set to 1, the boss can't be hit until he lowers the wrecking ball.
-; ???NOTE???: I am NOT happy with the hackish manner in which I implemented this. I'll revisit later.
-
-; Name: Limit LZ Block Rising Speed
-; Credit: Mercury
-; Function: Limits the rising speed of blocks in LZ so that Sonic can jump off them more comfortably.
-LimitLZBlockRisingSpeed: = 0			; if set to 1, LZ Rising platforms are speed-capped
-
-; Name: Motobug Behaviour Mod
-; Credit: RetroKoH
-; Function: Gives Motobug the charging behavior of the Snail from the Sonic 2 Prototype
-MotobugBehaviorMod: = 0
-
-; Name: Chopper Animation Tweak
-; Credit: RetroKoH
-; Function: Makes Chopper flip over the bridge when jumping in the air, making the leap a little more realistic.
-ChopperAnimationTweak: = 1
-
-; Name: Jaws Bubble Generating
-; Credit: RetroKoH
-; Function: Makes Jaws produce small bubbles from its back when swimming
-JawsBubbleGenerate: = 0
-
-; Name: Jaws Behaviour Mod
-; Credit: RetroKoH
-; Function: Makes Jaws chase after Sonic, similar to Chop-Chop in Sonic 2
-JawsBehaviorMod: = 0
-
-; Name: Orbinaut Animation Tweak
-; Credit: Mercury
-; Function: Makes Orbinaut "notice" Sonic at a closer range so that it's more likely to happen onscreen, and "get angry" quicker.
-OrbinautAnimationTweak: = 0
-	OrbinautAnimationTweakRange: = $80	; horizontal range in pixels at which Sonic is noticed by the Orbinaut
-	OrbinautAnimationTweakSpeed: = $8	; animation speed of the Orbinaut's "getting angry" animation
-	
-; Name: SLZ Orbinaut Behaviour Mod (Incomplete: Remove grey frame from SLZ Orbinaut)
-; Credit: Mercury
-; Function: Makes the SLZ Orbinauts beatable by giving them behaviour similar to Sonic 4's.
-SLZOrbinautBehaviourMod: = 0
-
-; Name: Signpost Control Lock Bypass Fix
-; Credit: Fix by Clownacy, reintroduced as mod by Amy Farbright
-; Function: Fixes an edge case where being offscreen and in the air as the score tally starts avoids locking controls to run forward
-SignpostControlLockFix: = 0
-
-; Name: Post-Boss Instant Screen Unlock
-; Credit: RetroKoH
-; Function: Allows the right side screen lock to open immediately (as in the remakes) instead of gradually.
-PostBossScreenUnlock: = 0
-; This function may be necessary depending on how you wish to alter End-of-Level sequences.
-
 ; Name: Speed Up/Instant Score Tally
 ; Credit: Mercury/RetroKoH
 ; Function: Allows the player to hold a button to speed up the score tally, or just have it occur immediately
-SpeedUpScoreTally: = 0					; if set to 1, score tally can be sped up w/ ABC. If 2, it automatically tallies immediately.
-
-; Name: Floating Signposts
-; Credit: RetroKoH
-; Function: The Signpost flies into the air when you run past it fast enough.
-FloatingSignposts: = 0
+SpeedUpScoreTally: = 2					; if set to 1, score tally can be sped up w/ ABC. If 2, it automatically tallies immediately.
 
 ; Name: Cool and Perfect Bonuses
 ; Credit: RetroKoH
@@ -117,12 +58,6 @@ ExtraBonuses: = CoolBonusEnabled+PerfectBonusEnabled	; if either bonus is enable
 	CoolBonusHits: = 10		; Number of hits allowed to attain any bonus in a level.
 	PerfectScore: = 5000	; Score awarded for Perfect Bonus / 10.
 ; If both are enabled, the Got Through Card has a 4th tally mapping
-
-; Name: Invincibility Buffer
-; Credit: RetroKoH
-; Function: Gives Sonic a second of invulnerability frames after Invincibility expires
-InvincBuffer: = 0
-; I saw this in a Sonic 3 AIR Superstars mod. Not sure if that existed in Superstars, but I implemented it here.
 
 ; Name: 50k Points Lives Mod
 ; Credit: RetroKoH

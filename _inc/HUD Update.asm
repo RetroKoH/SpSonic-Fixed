@@ -5,6 +5,9 @@
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 HUD_Update:
+	; Results VBlank $0C calls HUD_Update without setting a6.
+	; We need this to allow Results tally to update.
+		lea		(vdp_data_port).l,a6
 		moveq	#0,d7						; reserve a data register for clearing
 		tst.w	(v_debuguse).w				; is debug mode	on?
 		bne.w	HudDebug					; if yes, branch
