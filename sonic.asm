@@ -1303,108 +1303,6 @@ Qplc_Loop:
 		include "_inc/PaletteFadeWhiteOut.asm"	; PaletteWhiteOut: (Special Stage Fade Out)
 
 ; ---------------------------------------------------------------------------
-; Palette cycling routine - Sega logo
-; ---------------------------------------------------------------------------
-
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
-
-
-PalCycle_Sega:
-		tst.b	(v_pcyc_time+1).w
-		bne.s	loc_206A
-		lea	(v_palette+$20).w,a1
-		lea	(Pal_Sega1).l,a0
-		moveq	#5,d1
-		move.w	(v_pcyc_num).w,d0
-
-loc_2020:
-		bpl.s	loc_202A
-		addq.w	#2,a0
-		subq.w	#1,d1
-		addq.w	#2,d0
-		bra.s	loc_2020
-; ===========================================================================
-
-loc_202A:
-		move.w	d0,d2
-		andi.w	#$1E,d2
-		bne.s	loc_2034
-		addq.w	#2,d0
-
-loc_2034:
-		cmpi.w	#$60,d0
-		bhs.s	loc_203E
-		move.w	(a0)+,(a1,d0.w)
-
-loc_203E:
-		addq.w	#2,d0
-		dbf	d1,loc_202A
-
-		move.w	(v_pcyc_num).w,d0
-		addq.w	#2,d0
-		move.w	d0,d2
-		andi.w	#$1E,d2
-		bne.s	loc_2054
-		addq.w	#2,d0
-
-loc_2054:
-		cmpi.w	#$64,d0
-		blt.s	loc_2062
-		move.w	#$401,(v_pcyc_time).w
-		moveq	#-$C,d0
-
-loc_2062:
-		move.w	d0,(v_pcyc_num).w
-		moveq	#1,d0
-		rts	
-; ===========================================================================
-
-loc_206A:
-		subq.b	#1,(v_pcyc_time).w
-		bpl.s	loc_20BC
-		move.b	#4,(v_pcyc_time).w
-		move.w	(v_pcyc_num).w,d0
-		addi.w	#$C,d0
-		cmpi.w	#$30,d0
-		blo.s	loc_2088
-		moveq	#0,d0
-		rts	
-; ===========================================================================
-
-loc_2088:
-		move.w	d0,(v_pcyc_num).w
-		lea	(Pal_Sega2).l,a0
-		lea	(a0,d0.w),a0
-		lea	(v_palette+$04).w,a1
-		move.l	(a0)+,(a1)+
-		move.l	(a0)+,(a1)+
-		move.w	(a0)+,(a1)
-		lea	(v_palette+$20).w,a1
-		moveq	#0,d0
-		moveq	#$2C,d1
-
-loc_20A8:
-		move.w	d0,d2
-		andi.w	#$1E,d2
-		bne.s	loc_20B2
-		addq.w	#2,d0
-
-loc_20B2:
-		move.w	(a0),(a1,d0.w)
-		addq.w	#2,d0
-		dbf	d1,loc_20A8
-
-loc_20BC:
-		moveq	#1,d0
-		rts	
-; End of function PalCycle_Sega
-
-; ===========================================================================
-
-Pal_Sega1:	binclude	"palette/Sega1.bin"
-Pal_Sega2:	binclude	"palette/Sega2.bin"
-
-; ---------------------------------------------------------------------------
 ; Subroutines to load palettes
 
 ; input:
@@ -1446,19 +1344,6 @@ PalLoad:
 		dbf		d7,.loop
 		rts	
 ; End of function PalLoad
-
-	if SuperMod
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
-; Used to load in proper flower colors to overwrite the cyan emerald colors.
-
-PalLoad_EndFlowers:
-		lea		Pal_EndFlowers,a2		; get palette data address
-		lea		v_palette_fading+$2C,a3	; get target RAM address
-		move.l	(a2)+,(a3)+				; move data to RAM
-		move.l	(a2)+,(a3)+				; don't need to loop for two moves
-		rts	
-; End of function PalLoad_EndFlowers
-	endif
 
 ; ---------------------------------------------------------------------------
 ; Underwater palette loading subroutine
@@ -1503,11 +1388,7 @@ PalLoad_Water:
 
 ; ===========================================================================
 
-	if DynamicPalettes
-		include	"_inc/Palette Pointers - Dynamic Palettes.asm"
-	else
 		include	"_inc/Palette Pointers.asm"
-	endif
 
 ; ---------------------------------------------------------------------------
 ; Palette data
@@ -1517,62 +1398,11 @@ __LABEL__:	binclude	path
 __LABEL___end:
 	endm
 
-	if ~~FadeInSEGA
-Pal_SegaBG:		bincludePalette	"palette/Sega Background.bin"
-	endif
-
-Pal_Title:		bincludePalette	"palette/Title Screen.bin"
-
-	if NewLevelSelect
-Pal_LevelSel:	bincludePalette	"palette/Level Select (S2).bin"
-Pal_LevSelIcons:	include "palette/S2 Level Select/Icons.asm"
-Pal_LevSelIcons_end:
-	else
-Pal_LevelSel:	bincludePalette	"palette/Level Select.bin"
-	endif
-
-; ---------------------------------------------------------------------------
 Pal_Sonic:		bincludePalette	"palette/Sonic.bin"
-
-Pal_GHZ:		bincludePalette	"palette/Green Hill Zone - Original.bin"
-Pal_LZ:			bincludePalette	"palette/Labyrinth Zone.bin"
-Pal_LZWater:	bincludePalette	"palette/Labyrinth Zone Underwater.bin"
-Pal_MZ:			bincludePalette	"palette/Marble Zone.bin"
-Pal_SLZ:		bincludePalette	"palette/Star Light Zone.bin"
-Pal_SYZ:		bincludePalette	"palette/Spring Yard Zone.bin"
-Pal_SBZ1:		bincludePalette	"palette/SBZ Act 1.bin"
-Pal_SBZ2:		bincludePalette	"palette/SBZ Act 2.bin"
 Pal_Special:	bincludePalette	"palette/Special Stage.bin"
-Pal_SBZ3:		bincludePalette	"palette/SBZ Act 3.bin"
-Pal_SBZ3Water:	bincludePalette	"palette/SBZ Act 3 Underwater.bin"
-Pal_LZSonWater:	bincludePalette	"palette/Sonic - LZ Underwater.bin"
-Pal_SBZ3SonWat:	bincludePalette	"palette/Sonic - SBZ3 Underwater.bin"
-; ---------------------------------------------------------------------------
-
 Pal_SSResult:	bincludePalette	"palette/Special Stage Results.bin"
 Pal_Continue:	bincludePalette	"palette/Special Stage Continue Bonus.bin"
 
-
-; Ending palettes
-
-	if SuperMod
-; ---------------------------------------------------------------------------
-	if GHZForeverPal
-Pal_Ending:		bincludePalette	"palette/Ending - SuperMod - Forever.bin"
-	else
-Pal_Ending:		bincludePalette	"palette/Ending - SuperMod - Original.bin"
-	endif
-Pal_EndFlowers:	bincludePalette	"palette/Ending - SuperMod - Flowers.bin"
-; ---------------------------------------------------------------------------
-	else
-; ---------------------------------------------------------------------------
-	if GHZForeverPal
-Pal_Ending:		bincludePalette	"palette/Ending - Forever.bin"
-	else
-Pal_Ending:		bincludePalette	"palette/Ending - Original.bin"
-	endif
-; ---------------------------------------------------------------------------
-	endif
 
 
 ; ---------------------------------------------------------------------------
