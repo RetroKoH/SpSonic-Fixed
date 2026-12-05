@@ -281,8 +281,8 @@ v_lookshift:		ds.w	1		; screen shift when Sonic looks up/down - $60 = default; $
 v_lava_contact_x:	ds.w	1		; block center x for knockback from hazard tiles
 v_dle_routine:		ds.w	1		; dynamic level event - routine counter (2 bytes) -- Filter Optimized DLE Manager
 f_nobgscroll:		ds.b	1		; flag set to disable all scrolling and LZ water features
-				ds.b	4		; unused
-f_victory:			ds.b	1		; flag noting whether Sonic should leap for victory at the end of a level (ProtoVictoryLeap mod).
+				ds.b	5		; unused
+
 v_fg_xblock:		ds.b	1		; foreground x-block parity (for redraw)
 v_fg_yblock:		ds.b	1		; foreground y-block parity (for redraw)
 v_bg1_xblock:		ds.b	1		; background x-block parity (for redraw)
@@ -332,8 +332,7 @@ v_bossstatus:			ds.b	1		; status of boss and prison capsule (01 = boss defeated;
 v_trackpos:				ds.w	1		; position tracking reference number
 v_trackbyte = 			v_trackpos+1	; low byte for position tracking
 f_lockscreen:			ds.b	1		; flag set to lock screen during bosses
-					ds.b	$C		; unused (12 bytes)
-v_squashbuffer:		ds.b	1			; (ImprovedSquash) buffer Sonic's squash distance for one frame to prevent cheap deaths
+					ds.b	$D		; unused
 
 Anim_Counters:
 v_lani0_frame:			ds.b	1		; level graphics animation 0 - current frame
@@ -430,14 +429,9 @@ v_timesec = v_time+2				; time - seconds
 v_timecent = v_time+3				; time - centiseconds
 v_score:			ds.l	1		; score
 
-	if QuickRestart
-				ds.b	3		; unused
 v_currentzonebgm:	ds.b	1		; current bgm (used for BGM check to ensure we don't need to restart music)
-f_deathflag:		ds.b	1		; flag noting level restart from death, allowing quick restarts
 
-	else
-				ds.b	5		; unused
-	endif
+				ds.b	4		; unused
 
 v_centstep:			ds.b	1		; value used to increment centiseconds
 v_lastlamp:			ds.b	2		; number of the last lamppost you hit

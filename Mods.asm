@@ -118,12 +118,6 @@ ExtraBonuses: = CoolBonusEnabled+PerfectBonusEnabled	; if either bonus is enable
 	PerfectScore: = 5000	; Score awarded for Perfect Bonus / 10.
 ; If both are enabled, the Got Through Card has a 4th tally mapping
 
-; Name: Enemies Drop Rings
-; Credit: RetroKoH, DeltaW (Lost Rings Attract code originally from ReadySonic (Mercury))
-; Function: Enemies drop rings instead of animals
-EnemiesDropRings: = 0
-	EnemyRingsAttract: = 1*ShieldsMode	; if set, the Lightning Shield will attract these rings
-
 ; Name: Invincibility Buffer
 ; Credit: RetroKoH
 ; Function: Gives Sonic a second of invulnerability frames after Invincibility expires
@@ -144,26 +138,6 @@ RingsLives: = 1
 	RingsLivesFactor: = 100		; Rings multiple at which lives are awarded. By default: 100; Proto: 50.
 	; NOTE: Setting this to 50 MIGHT interfere with Continues in the Special Stage.
 
-; Name: Giant Rings In SBZ (INCOMPLETE)
-; Credit: Mercury
-; Function: Adds Giant Rings (and therefore extra shots at the Special Stage) to SBZ1 and SBZ2.
-GiantRingsInSBZ: = 0
-; Minor graphical bugs w/ Eggman, and End-of-SS
-
-; Name: Quick Level Restarts (INCOMPLETE)
-; Credit: RetroKoH
-; Function: If enabled, this allows quick restarts whenever a level is restarted from death (music isn't restarted, level art not reloaded, etc).
-QuickRestart: = 1
-	MusicContinues: = 1*QuickRestart		; if set, music won't restart after death unless necessary
-	SkipTitleCard: = 1*QuickRestart			; if set, Title Cards aren't used when restarting after death
-	SkipLevelArtLoad: = 1*QuickRestart		; if set, level art won't be reloaded on death (Not recommended if art changes mid-level)
-; Perhaps rearrange PLCs so that Cue 1 loads art that'd overwrite EoL stuff (Signpost, Giant Ring, Hidden Points)
-
-; Name: Improved Squash Logic
-; Credit: Selbi
-; Function: If enabled, adds a small extension to the squash-kill logic to make it more fair to the player.
-ImprovedSquash: = 0
-
 ; ----- FLAIR MODS ---------------------------------------------------------------
 
 ; Name: Fade-In SEGA Screen
@@ -179,7 +153,7 @@ PaletteFadeSetting: = 6					; 0 - Blue (Original), 1 - Green, 2 - Red, 3 - Cyan 
 ; Name: Smooth Title Cards
 ; Credit: Selbi
 ; Function: Toggles smoother movement of zone title card elements
-SmoothTitleCards: = 0					; if set to 1, title cards will move a lot smoother
+SmoothTitleCards: = 1					; if set to 1, title cards will move a lot smoother
 
 ; Name: GHZ Water Palette Mod
 ; Credit: Sonic 1 Forever Team
@@ -199,7 +173,7 @@ EndLevelFadeMusic: = 0
 ; Name: HUD Scrolls Into View
 ; Credit: RetroKoH
 ; Function: HUD Scrolls into view during gameplay.
-HUDScrolling: = 0						; if set to 1, the HUD scrolls into frame at the start of a level
+HUDScrolling: = 1						; if set to 1, the HUD scrolls into frame at the start of a level
 	HUDScrollOut: = HUDScrolling*1			; if set to 1, the HUD scrolls out once you hit a signpost, OR hit a Prison Capsule.
 
 ; Name: HUD w/ Leading Zeroes
@@ -217,16 +191,6 @@ HUDCentiseconds: = 0
 ; Function: Makes "TIME" and "RINGS" will blink on and off instead of flashing red. Useful when changing palettes.
 HUDBlinking: = 0
 
-; Name: Updated Signposts
-; Credit: RetroKoH
-; Function: Gives the Signposts a base, similar to those in Sonic CD.
-UpdatedSignposts: = 0				; 0 = default signposts; 1 = CD signposts; 2 = hybrid (shorter CD) signposts
-
-; Name: SBZ3 New Art Mod (INCOMPLETE)
-; Credit: Trickster/Rohan, RetroKoH
-; Function: Provides new art for SBZ Act 3
-NewSBZ3LevelArt: = 0
-
 ; Name: Ambience Mode
 ; Credit: RetroKoH
 ; Function: Disables playing music tracks, allowing only sfx to play
@@ -237,10 +201,6 @@ AmbienceMode: = 0
 ; Function: Displays slots for the missing emeralds in the SS Results Screen
 SSResultsSlots: = 0
 
-; Name: S1 8-bit Results Screen
-; Credit: RetroKoH
-; Function: Displays a dedicated Results screen at the end of a level (Sonic 1: 8-bit)
-SMSResults: = 1
 
 ; ----- SPECIAL STAGES -----------------------------------------------------------
 
@@ -274,7 +234,7 @@ SpecialStageAdvancementMod: = 1
 ; Function: Adds HUD to Special Stage. I also fixed one bug w/ Mercury's implementation.
 ; Depends On: Dynamic Special Stage Walls
 HUDInSpecialStage: = DynamicSpecialStageWalls*1
-	SpecialStageHUDType: = 3			; 0=normal; 1=score not shown; 2=score & time not shown; 3=rings only
+	SpecialStageHUDType: = 1			; 0=normal; 1=score not shown; 2=score & time not shown; 3=rings only
 	TimeLimitInSpecialStage: = 0		; if set, time counts down in the Special Stage from a specified time limit
 		SSTimeLimitPinch: = $00001E00	; "pinch" threshold that time must reach in order to trigger "TIME" to flash. Format: $000MSSCC
 		SSTimeLimitStart: = $00010000	; time on the clock to start with when Special Stage is entered. Format: $000MSSCC
@@ -300,16 +260,6 @@ AlteredSpecialStages: = (S4SpecialStages+SpecialStagesWithAllEmeralds+PerfectBon
 
 ; ----- PROTO ELEMENTS -----------------------------------------------------------
 
-; Name: Original Level Order
-; Credit: RetroKoH
-; Function: Toggles level order between Original and Final
-OriginalLevelOrder: = 0						; if set to 1, Level Order is that seen in the original level select screen
-
-; Name: Proto Sonic Palette Mod
-; Credit: Ikey Ilex
-; Function: Gives Sonic his prototype palette found in the Tom Payne archives. Also seen in Crackers and Sonic CD.
-ProtoSonicPalette: = 0
-
 ; Name: Proto Percussion
 ; Credit: OrionNavattan
 ; Function: Gives the percussion the sound style as heard in earlier prototype versions of the game.
@@ -320,19 +270,7 @@ ProtoPercussion: = 0
 ; Function: Changes the names of Spring Yard and Scrap Brain to Sparkling and Clock Work, respectively.
 ProtoZoneNames: = 0
 
-; Name: Proto Victory Leap
-; Credit: RetroKoH
-; Function: Restores the victory leap Sonic performs at the end of a level.
-ProtoVictoryLeap: = 0
-; Unlike the actual prototype, this triggers as soon as Sonic hits a Signpost.
-; To-Do: Need to fix Drop Dash bug
-
 ; ----- UNDER-THE-HOOD -----------------------------------------------------------
-
-; Name: Debug Path Swappers
-; Credit: Clownacy/MarkeyJester
-; Function: Sound alert when running through the path swapper while Debug Mode is enabled
-DebugPathSwappers: = 1
 
 ; Name: Save Game Functionality
 ; Credit: RetroKoH, s1Disasm Team
@@ -353,12 +291,6 @@ NewLevelSelect:	= 1
 ; Loads Chunks (256x256)/Blocks (16x16) directly from ROM, freeing a huge amount of RAM.
 BlocksInROM: = 1						; if set to 1, frees RAM ($0000-$A3FF)
 ChunksInROM: = 1						; if set to 1, frees RAM ($B000-$C7FF)
-
-; Name: Water Surface Sprite Mod
-; Credit: RetroKoH
-; If enabled, LZ uses Water Surface sprites from Sonic 2's Aquatic Ruins Zone (albeit recolored to match LZ)
-AltWaterSurface: = 0
-; Note that this mod is moot if the mod below is enabled
 
 ; ----- DYNAMIC LEVEL ELEMENTS ---------------------------------------------------
 ; To include Level Palettes, Palette Cycling, Object PLCs, BGMs, Level Art (8x8, 16x16, 128x128), Collision

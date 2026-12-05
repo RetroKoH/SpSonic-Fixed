@@ -1529,18 +1529,9 @@ Pal_LevelSel:	bincludePalette	"palette/Level Select.bin"
 	endif
 
 ; ---------------------------------------------------------------------------
-	if ProtoSonicPalette
-Pal_Sonic:		bincludePalette	"palette/Sonic - Proto.bin"
-	else
 Pal_Sonic:		bincludePalette	"palette/Sonic.bin"
-	endif
 
-	if GHZForeverPal
-Pal_GHZ:		bincludePalette	"palette/Green Hill Zone - Forever.bin"
-	else
 Pal_GHZ:		bincludePalette	"palette/Green Hill Zone - Original.bin"
-	endif
-
 Pal_LZ:			bincludePalette	"palette/Labyrinth Zone.bin"
 Pal_LZWater:	bincludePalette	"palette/Labyrinth Zone Underwater.bin"
 Pal_MZ:			bincludePalette	"palette/Marble Zone.bin"
@@ -1549,15 +1540,8 @@ Pal_SYZ:		bincludePalette	"palette/Spring Yard Zone.bin"
 Pal_SBZ1:		bincludePalette	"palette/SBZ Act 1.bin"
 Pal_SBZ2:		bincludePalette	"palette/SBZ Act 2.bin"
 Pal_Special:	bincludePalette	"palette/Special Stage.bin"
-
-	if NewSBZ3LevelArt
-Pal_SBZ3:		bincludePalette	"palette/SBZ Act 3 - New.bin"
-Pal_SBZ3Water:	bincludePalette	"palette/SBZ Act 3 Underwater - New.bin"
-	else
 Pal_SBZ3:		bincludePalette	"palette/SBZ Act 3.bin"
 Pal_SBZ3Water:	bincludePalette	"palette/SBZ Act 3 Underwater.bin"
-	endif
-
 Pal_LZSonWater:	bincludePalette	"palette/Sonic - LZ Underwater.bin"
 Pal_SBZ3SonWat:	bincludePalette	"palette/Sonic - SBZ3 Underwater.bin"
 ; ---------------------------------------------------------------------------
@@ -1679,7 +1663,6 @@ RingFrame_End:
 
 		include	"_incObj/-- Title Cards.asm"
 		include	"_incObj/-- Game Over.asm"
-		include	"_incObj/-- Got Through Card.asm"
 		include	"_incObj/-- Special Stage Results.asm"
 
 ; ---------------------------------------------------------------------------
@@ -2595,38 +2578,6 @@ Art_MenuBack:		binclude	"artunc/SONIC MILES background art.unc"
 Nem_MenuStuff:		binclude	"artnem/S2 Level Select Font.nem"
 		even
 
-; To-Do: Remove this and use ASCII
-	if OriginalLevelOrder
-; ===========================================================================
-		if ProtoZoneNames
-	; ---------------------------------------------------------------------------
-Eni_LevSel:			binclude	"tilemaps/S2 Proto Level Select (Beta Order).eni"
-		even
-	; ---------------------------------------------------------------------------
-		else
-	; ---------------------------------------------------------------------------
-Eni_LevSel:			binclude	"tilemaps/S2 Level Select (Beta Order).eni"
-		even
-	; ---------------------------------------------------------------------------
-		endif
-; ===========================================================================
-	else
-; ===========================================================================
-		if ProtoZoneNames
-	; ---------------------------------------------------------------------------
-Eni_LevSel:			binclude	"tilemaps/S2 Proto Level Select.eni"
-		even
-	; ---------------------------------------------------------------------------
-		else
-	; ---------------------------------------------------------------------------
-Eni_LevSel:			binclude	"tilemaps/S2 Level Select.eni"
-		even
-	; ---------------------------------------------------------------------------
-		endif
-; ===========================================================================
-	endif
-
-
 Eni_LevSelIcons:	binclude	"tilemaps/S2 Level Select Icons.eni"
 		even
 Nem_LevSelIcons:	binclude	"artnem/S2 Level Select Icons.nem"
@@ -2943,21 +2894,6 @@ Nem_Flicky:	binclude	"artnem/Animal Flicky.nem"
 Nem_Squirrel:	binclude	"artnem/Animal Squirrel.nem"
 		even
 
-	if NewSBZ3LevelArt
-; ---------------------------------------------------------------------------
-; Compressed graphics - SBZ3 Exclusive (RetroKoH)
-; ---------------------------------------------------------------------------
-
-Nem_Burrobot_SBZ3:	binclude	"artnem/Enemy SBZ3 Burrobot.nem"
-		even
-Nem_Orbinaut_SBZ3:	binclude	"artnem/Enemy SBZ3 Orbinaut.nem"
-		even
-Nem_Jaws_SBZ3:		binclude	"artnem/Enemy SBZ3 Jaws.nem"
-		even
-Nem_FlapDoor_SBZ3:	binclude	"artnem/SBZ3 Flapping Door.nem"
-		even
-	endif
-
 ; ---------------------------------------------------------------------------
 ; Compressed level graphics
 ; ---------------------------------------------------------------------------
@@ -3164,16 +3100,6 @@ Art_SbzSmoke:	binclude	"artunc/SBZ Background Smoke.unc"
 		include	"_maps/MZ Bricks.asm"
 		include	"_maps/Light.asm"
 		include	"_maps/Bumper.asm"
-
-	switch UpdatedSignposts
-	case 2
-		include	"_maps/Signpost - Hybrid.asm"
-	case 1
-		include	"_maps/Signpost - CD.asm"
-	elsecase
-		include	"_maps/Signpost.asm"
-	endcase
-
 		include	"_maps/Lava Tag.asm"
 		include	"_maps/Lava Geyser.asm"
 		include	"_maps/Wall of Lava.asm"
@@ -3315,16 +3241,6 @@ Art_Shield_L:	binclude	"artunc/Shield - Lightning.unc"
 Art_Shield_L2:	binclude	"artunc/Shield - Lightning Sparks.unc"
 		even
 	endif
-
-	switch UpdatedSignposts
-	case 2
-Art_Signpost:	binclude	"artunc/Signpost - Hybrid.unc"		; End-of-level Signpost -- RetroKoH VRAM Overhaul
-	case 1
-Art_Signpost:	binclude	"artunc/Signpost - CD.unc"			; End-of-level Signpost -- RetroKoH VRAM Overhaul
-	elsecase
-Art_Signpost:	binclude	"artunc/Signpost.unc"				; End-of-level Signpost -- RetroKoH VRAM Overhaul
-	endcase
-		even
 
 Art_BigRing:	binclude	"artunc/Giant Ring.unc"				; Giant Ring -- RetroKoH VRAM Overhaul
 		even
