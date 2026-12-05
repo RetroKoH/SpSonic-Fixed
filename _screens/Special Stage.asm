@@ -149,7 +149,7 @@ SS_SkipHUDScroll:
 		cmpi.b	#id_Special,(v_gamemode).w			; is game mode $10 (special stage)?
 		beq.w	SS_MainLoop							; if yes, branch
 
-		move.w	#60,(v_countdown).w					; set delay time to 1 second
+		move.w	#63,(v_countdown).w					; set delay time to 1 second
 	; To-Do (Fixed) The loop takes one palette step every three frames, so 63 frames gives it the 21 steps it needs to reach full white.
 		move.w	#$3F,(v_pfade_start).w
 		clr.w	(v_palchgspeed).w
@@ -270,7 +270,12 @@ LoadSSBase:
 		clr.b	(f_levelstarted).w					; remove HUD
 	endif
 
+	; Fade Mode 6 requires fewer fading frames
+	if PaletteFadeSetting==6
+		move.w	#15,(v_countdown).w
+	else
 		move.w	#22,(v_countdown).w
+	endif
 
 SS_NormalExit:
 		bsr.w	PauseGame
@@ -284,9 +289,16 @@ SS_NormalExit:
 		tst.l	(v_plc_buffer).w
 		bne.s	SS_NormalExit
 
-		tst.w	(v_countdown).w
+		move.w	(v_countdown).w,d4
 		beq.s	.check_restart
+
+	if PaletteFadeSetting==6
+		btst	#0,d4
+		bne.s	.fade_tick			; wait on odd ticks, fade on even ticks
+	endif
 		bsr.w	WhiteIn_FromWhite
+
+	.fade_tick:
 		subq.w	#1,(v_countdown).w
 		bra.s	SS_NormalExit
 
