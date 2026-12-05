@@ -2566,24 +2566,6 @@ Eni_JapNames:	binclude	"tilemaps/Hidden Japanese Credits.eni" ; Japanese credits
 Nem_JapNames:	binclude	"artnem/Hidden Japanese Credits.nem"
 		even
 
-	if NewLevelSelect
-; ---------------------------------------------------------------------------
-; New Level Select Elements
-; ---------------------------------------------------------------------------
-
-Eni_MenuBack:		binclude	"tilemaps/SONIC MILES background.eni"
-		even
-Art_MenuBack:		binclude	"artunc/SONIC MILES background art.unc"
-		even
-Nem_MenuStuff:		binclude	"artnem/S2 Level Select Font.nem"
-		even
-
-Eni_LevSelIcons:	binclude	"tilemaps/S2 Level Select Icons.eni"
-		even
-Nem_LevSelIcons:	binclude	"artnem/S2 Level Select Icons.nem"
-		even
-	endif
-
 ; ---------------------------------------------------------------------------
 ; Compressed graphics - special stage
 ; ---------------------------------------------------------------------------
@@ -2932,24 +2914,6 @@ Nem_EndStH:			binclude	"artnem/Ending - StH Logo.nem"
 ; ---------------------------------------------------------------------------
 ; Special Stage layouts
 ; ---------------------------------------------------------------------------
-	if SuperMod
-SS_1:		binclude	"sslayout/Super Mod/1.eni"
-		even
-SS_2:		binclude	"sslayout/Super Mod/2.eni"
-		even
-SS_3:		binclude	"sslayout/Super Mod/3.eni"
-		even
-SS_4:		binclude	"sslayout/Super Mod/4.eni"
-		even
-SS_5:		binclude	"sslayout/Super Mod/5.eni"
-		even
-SS_6:		binclude	"sslayout/Super Mod/6.eni"
-		even
-SS_7:		binclude	"sslayout/Super Mod/7.eni"
-		even
-	
-	else
-
 SS_1:		binclude	"sslayout/1.eni"
 		even
 SS_2:		binclude	"sslayout/2.eni"
@@ -2962,63 +2926,22 @@ SS_5:		binclude	"sslayout/5.eni"
 		even
 SS_6:		binclude	"sslayout/6.eni"
 		even
-	endif
-
-; ---------------------------------------------------------------------------
-; Animated uncompressed graphics
-; ---------------------------------------------------------------------------
-Art_GhzWater:	binclude	"artunc/GHZ Waterfall.unc"
+SS_7:		binclude	"sslayout/7.eni"
 		even
-Art_GhzFlower1:	binclude	"artunc/GHZ Flower Large.unc"
-		even
-Art_GhzFlower2:	binclude	"artunc/GHZ Flower Small.unc"
-		even
-Art_MzLava1:	binclude	"artunc/MZ Lava Surface.unc"
-		even
-Art_MzLava2:	binclude	"artunc/MZ Lava.unc"
-		even
-Art_MzTorch:	binclude	"artunc/MZ Background Torch.unc"
-		even
-Art_LzWheel:	binclude	"artunc/LZ Wheel.unc"				; Formerly compressed art as part of the Conveyor object (63).
-		even
-Art_SbzSmoke:	binclude	"artunc/SBZ Background Smoke.unc"
-		even
-
 
 ; ---------------------------------------------------------------------------
 ; Sprite mappings
 ; Moved out of the way of code and data
 ; ---------------------------------------------------------------------------
 		include	"_maps/Sonic.asm"
-		include	"_maps/Ending Sequence Sonic.asm"
 		include	"_maps/Ending Sequence Emeralds.asm"
-		include	"_maps/Ending Sequence STH.asm"
 		include	"_maps/Try Again & End Eggman.asm"
-		include	"_maps/Bridge.asm"
-		include	"_maps/Swinging Platforms (GHZ).asm"
-		include	"_maps/Swinging Platforms (SLZ).asm"
-		include	"_maps/Spiked Pole Helix.asm"
-		include	"_maps/Platforms (unused).asm"
-		include	"_maps/Platforms (GHZ).asm"
-		include	"_maps/Platforms (SYZ).asm"
-		include	"_maps/Platforms (SLZ).asm"
-		include	"_maps/GHZ Ball.asm"
-		include	"_maps/Collapsing Ledge.asm"
-		include	"_maps/Collapsing Floors.asm"
-		include	"_maps/Scenery.asm"
-		include	"_maps/Unused Switch.asm"
-		include	"_maps/SBZ Small Door.asm"
-		include	"_maps/Ball Hog.asm"
 		include	"_maps/Buzz Bomber Missile Dissolve.asm"
 		include	"_maps/Explosions.asm"
 		include	"_maps/Animals 1.asm"
 		include	"_maps/Animals 2.asm"
 		include	"_maps/Animals 3.asm"
 		include	"_maps/Points.asm"
-		include	"_maps/Crabmeat.asm"
-		include	"_maps/Crabmeat Missile.asm"
-		include	"_maps/Buzz Bomber.asm"
-		include	"_maps/Buzz Bomber Missile.asm"
 		include	"_maps/Rings.asm"		; debug rings, lost rings, and SS rings
 		include	"_maps/Giant Ring.asm"	; Now includes the ring flash
 
@@ -3036,16 +2959,6 @@ Art_SbzSmoke:	binclude	"artunc/SBZ Background Smoke.unc"
 	endif
 
 		include	"_maps/Title Screen Sonic.asm"
-		include	"_maps/Chopper.asm"
-		include	"_maps/Jaws.asm"
-		include	"_maps/Burrobot.asm"
-		include	"_maps/MZ Large Grassy Platforms.asm"
-		include	"_maps/Fireballs.asm"
-		include	"_maps/MZ Large Green Glass Blocks.asm"
-		include	"_maps/Chained Stompers.asm"
-		include	"_maps/Sideways Stomper.asm"
-		include	"_maps/Button.asm"
-		include	"_maps/Pushable Blocks.asm"
 		
 		include	"_maps/Game Over.asm"
 
@@ -3078,93 +2991,16 @@ Art_SbzSmoke:	binclude	"artunc/SBZ Background Smoke.unc"
 		include	"_maps/SS Result Chaos Emeralds.asm"
 	endif
 
-		include	"_maps/Spikes.asm"
-		include	"_maps/Purple Rock.asm"
-		include	"_maps/Smashable Walls.asm"
-
-		include	"_maps/Springs.asm"
-		include	"_maps/Newtron.asm"
-		include	"_maps/Roller.asm"
-		include	"_maps/GHZ Edge Walls.asm"
-		include	"_maps/Flamethrower.asm"
-		include	"_maps/MZ Bricks.asm"
-		include	"_maps/Light.asm"
 		include	"_maps/Bumper.asm"
-		include	"_maps/Lava Tag.asm"
-		include	"_maps/Lava Geyser.asm"
-		include	"_maps/Wall of Lava.asm"
-		include "_maps/Splats.asm"
-		include	"_maps/Moto Bug.asm"
-		include	"_maps/Yadrin.asm"
-		include	"_maps/Smashable Green Block.asm"
-		include	"_maps/Moving Blocks (MZ and SBZ).asm"
-		include	"_maps/Moving Blocks (LZ).asm"
-		include	"_maps/Basaran.asm"
-		include	"_maps/SYZ Floating Blocks.asm"
-		include "_maps/Horizontal Doors.asm"
-		include "_maps/Vertical Doors.asm"
-		include	"_maps/Spiked Ball and Chain (SYZ).asm"
-		include	"_maps/Spiked Ball and Chain (LZ).asm"
-		include	"_maps/Big Spiked Ball.asm"
-		include	"_maps/SLZ Elevators.asm"
-		include	"_maps/SLZ Circling Platform.asm"
-		include	"_maps/Staircase.asm"
-		include	"_maps/Pylon.asm"
-		include	"_maps/Pole that Breaks.asm"
-		include	"_maps/Flapping Door.asm"
-		include	"_maps/Invisible Barriers.asm"
-		include	"_maps/Fan.asm"
-		include	"_maps/Seesaw.asm"
-		include	"_maps/Seesaw Ball.asm"
-		include	"_maps/Bomb Enemy.asm"
-		include	"_maps/Orbinaut.asm"
-		include	"_maps/Harpoon.asm"
-		include	"_maps/LZ Blocks.asm"
-		include	"_maps/LZ Cork.asm"
-		include "_maps/LZ Rising Platform.asm"
-		include	"_maps/Gargoyle.asm"
-		include	"_maps/LZ Conveyor.asm"
 		include	"_maps/Bubbles.asm"
-		include	"_maps/Waterfalls.asm"
-
-	if SuperMod
-		include	"_maps/Super Stars.asm"
-	endif
-
 		include	"_maps/Drowning Countdown.asm"
 		include	"_maps/Shield and Invincibility.asm"
-		include "_maps/Collision Switcher.asm"
-		include	"_maps/Water Splash.asm"
-		include "_maps/Goggles.asm"
-		include	"_maps/Rotating Junction.asm"
-		include	"_maps/Running Disc.asm"
-		include	"_maps/Trapdoor.asm"
-		include	"_maps/SBZ Spinning Platforms.asm"
-		include	"_maps/Saws and Pizza Cutters.asm"
-		include	"_maps/SBZ Stomper.asm"
-		include	"_maps/SBZ Sliding Bar.asm"
-		include "_maps/SBZ3 Large Sliding Platform.asm"
-		include	"_maps/SBZ Vanishing Platforms.asm"
-		include	"_maps/Electrocuter.asm"
-		include	"_maps/Girder Block.asm"
-		include	"_maps/Caterkiller.asm"
-		include	"_maps/Lamppost.asm"
 		include	"_maps/Hidden Bonuses.asm"
 		include	"_maps/Credits.asm"
 		include	"_maps/Boss Ship.asm"
 		include "_maps/Boss Face.asm"
 		include "_maps/Boss Flames.asm"
 		include	"_maps/Boss Items.asm"
-		include	"_maps/SLZ Boss Spikeball.asm"
-		include	"_maps/SYZ Boss Blocks.asm"
-		include	"_maps/Eggman - Scrap Brain 2.asm"
-		include	"_maps/SBZ Eggman's Crumbling Floor.asm"
-		include	"_maps/FZ Damaged Eggmobile.asm"
-		include	"_maps/FZ Eggmobile Legs.asm"
-		include	"_maps/FZ Eggman's Cylinders.asm"
-		include	"_maps/Plasma Ball Launcher.asm"
-		include	"_maps/Plasma Balls.asm"
-		include	"_maps/Prison Capsule.asm"
 
 	if HUDCentiseconds=1	;Mercury HUD Centiseconds
 
@@ -3194,10 +3030,7 @@ Art_SbzSmoke:	binclude	"artunc/SBZ Background Smoke.unc"
 		include	"_maps/SS Chaos Emerald 4.asm"
 		include	"_maps/SS Chaos Emerald 5.asm"
 		include	"_maps/SS Chaos Emerald 6.asm"
-	
-	if SuperMod
 		include	"_maps/SS Chaos Emerald 7.asm"
-	endif
 
 		include "_maps/SS Cursor.asm"				; Also used for the Delete Block
 
@@ -3247,23 +3080,7 @@ Art_Effects:	binclude	"artunc/Dust Effects.unc"			; Spindash/Skid Dust
 Art_TimeOver:	binclude	"artunc/Time Over.unc"				; time over (TI) -- RetroKoH VRAM Overhaul
 Art_TimeOver_End:	even
 
-; We only need to add an 'align $20000' at any point where art that is used by DPLCs crosses a 128k boundary
-	align $20000
-	if SuperMod
-Art_SuperSonic:		binclude	"artunc/Super Sonic.unc"		; Sonic
-		even
-
-Art_SuperStars:	binclude	"artunc/Super Sonic Stars.unc"
-Art_SuperStars_End:	even
-	endif
-
 Art_TitleSonic:	binclude	"artunc/Title Screen Sonic.unc"		; Title Sonic -- RetroKoH VRAM Overhaul
-		even
-
-Art_BossFace:	binclude	"artunc/Boss - Face.unc"
-		even
-
-Art_BossFlame:	binclude	"artunc/Boss - Exhaust Flame.unc"
 		even
 
 		rept $63C
